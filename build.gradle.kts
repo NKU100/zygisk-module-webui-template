@@ -31,6 +31,7 @@ val moduleRepo by extra(
 val androidMinSdkVersion by extra(26)
 val androidTargetSdkVersion by extra(36)
 val androidCompileSdkVersion by extra(37)
+val androidCompileSdkMinorApiLevel by extra(1)
 val androidBuildToolsVersion by extra("36.0.0")
 val androidCompileNdkVersion by extra("29.0.14206865")
 val androidSourceCompatibility by extra(JavaVersion.VERSION_17)
@@ -43,7 +44,11 @@ tasks.register("Delete", Delete::class) {
 fun Project.configureBaseExtension() {
     extensions.findByType(ApplicationExtension::class)?.run {
         namespace = rootProject.extra["moduleApplicationId"] as String
-        compileSdk = androidCompileSdkVersion
+        compileSdk {
+            version = release(androidCompileSdkVersion) {
+                minorApiLevel = androidCompileSdkMinorApiLevel
+            }
+        }
         ndkVersion = androidCompileNdkVersion
         buildToolsVersion = androidBuildToolsVersion
 

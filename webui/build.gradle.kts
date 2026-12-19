@@ -25,6 +25,7 @@ val moduleAuthor = rootProject.extra["moduleAuthor"] as String
 val moduleLogTag = rootProject.extra["moduleLogTag"] as String
 val moduleRepo = rootProject.extra["moduleRepo"] as String
 val androidCompileSdkVersion = rootProject.extra["androidCompileSdkVersion"] as Int
+val androidCompileSdkMinorApiLevel = rootProject.extra["androidCompileSdkMinorApiLevel"] as Int
 val androidMinSdkVersion = rootProject.extra["androidMinSdkVersion"] as Int
 
 @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -46,7 +47,11 @@ kotlin {
 
     androidLibrary {
         namespace = "io.github.nku100.webui"
-        compileSdk = androidCompileSdkVersion
+        compileSdk {
+            version = release(androidCompileSdkVersion) {
+                minorApiLevel = androidCompileSdkMinorApiLevel
+            }
+        }
         minSdk = androidMinSdkVersion
         withHostTest {}
         androidResources {

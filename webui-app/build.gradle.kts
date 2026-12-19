@@ -5,13 +5,11 @@ plugins {
 }
 
 val moduleApplicationId = rootProject.extra["moduleApplicationId"] as String
-val androidCompileSdkVersion = rootProject.extra["androidCompileSdkVersion"] as Int
 val androidMinSdkVersion = rootProject.extra["androidMinSdkVersion"] as Int
 val androidTargetSdkVersion = rootProject.extra["androidTargetSdkVersion"] as Int
 
 android {
     namespace = "io.github.nku100.webui.app"
-    compileSdk = androidCompileSdkVersion
     defaultConfig {
         applicationId = moduleApplicationId
         minSdk = androidMinSdkVersion
