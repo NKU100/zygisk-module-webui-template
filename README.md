@@ -195,7 +195,7 @@ The native module is built for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and
 | Shapes         | Compose `CircleShape` and `RoundedCornerShape`                       |
 | Architecture   | ViewModel (lifecycle-viewmodel 2.11.0) + StateFlow + Navigation 3       |
 | Serialization  | kotlinx.serialization (JSON)                                           |
-| Build system   | Gradle 9.7.1, AGP 9.4.1                                                 |
+| Build system   | Gradle 9.9.4, AGP 9.4.1                                                 |
 
 ## See also
 
