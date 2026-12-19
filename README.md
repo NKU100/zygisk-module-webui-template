@@ -188,7 +188,7 @@ The native module is built for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and
 |----------------|------------------------------------------------------------------------|
 | Native module  | C++20, CMake, NDK r29, Zygisk API v4                                  |
 | UI framework   | Compose Multiplatform 1.12.1                                           |
-| Language       | Kotlin 2.4.20                                                          |
+| Language       | Kotlin 2.5.0                                                           |
 | Web target     | Kotlin/Wasm                                                            |
 | UI library     | Miuix 0.9.4                                                            |
 | Glass effects  | Miuix Blur 0.9.4                                                        |
