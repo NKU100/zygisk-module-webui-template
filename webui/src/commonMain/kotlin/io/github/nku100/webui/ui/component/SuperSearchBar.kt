@@ -70,9 +70,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.nku100.webui.platform.PlatformBackHandler
 import io.github.nku100.webui.ui.util.defaultBlurEffect
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
@@ -156,6 +154,7 @@ fun SearchStatus.SearchBox(
 fun SearchStatus.SearchPager(
     onSearchStatusChange: (SearchStatus) -> Unit,
     defaultResult: @Composable () -> Unit,
+    isActive: Boolean = true,
     expandBar: @Composable (SearchStatus, (SearchStatus) -> Unit, () -> Dp) -> Unit = { searchStatus, onStatusChange, padding ->
         SearchBar(searchStatus, onStatusChange, padding)
     },
@@ -163,6 +162,18 @@ fun SearchStatus.SearchPager(
     result: @Composable () -> Unit
 ) {
     val searchStatus = this
+    val collapseSearch = {
+        onSearchStatusChange(
+            searchStatus.copy(
+                searchText = "",
+                current = SearchStatus.Status.COLLAPSING
+            )
+        )
+    }
+    PlatformBackHandler(
+        enabled = isActive && searchStatus.shouldExpand(),
+        onBack = collapseSearch,
+    )
     val systemBarsPadding = if (io.github.nku100.webui.platform.isAndroidPlatform) {
         WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     } else {
@@ -242,29 +253,9 @@ fun SearchStatus.SearchPager(
                             enabled = searchStatus.isExpand(),
                             indication = null
                         ) {
-                            onSearchStatusChange(
-                                searchStatus.copy(
-                                    searchText = "",
-                                    current = SearchStatus.Status.COLLAPSING
-                                )
-                            )
+                            collapseSearch()
                         }
                 )
-                run {
-                    val navEventState = rememberNavigationEventState(NavigationEventInfo.None)
-                    NavigationBackHandler(
-                        state = navEventState,
-                        isBackEnabled = true,
-                        onBackCompleted = {
-                            onSearchStatusChange(
-                                searchStatus.copy(
-                                    searchText = "",
-                                    current = SearchStatus.Status.COLLAPSING
-                                )
-                            )
-                        }
-                    )
-                }
             }
         }
         AnimatedVisibility(

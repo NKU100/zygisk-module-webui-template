@@ -108,6 +108,7 @@ fun AppsPage(
     actions: AppsActions,
     bottomPadding: Dp,
     enableBlur: Boolean = false,
+    isActive: Boolean = true,
 ) {
     val searchStatus = state.searchStatus
     val scrollBehavior = MiuixScrollBehavior()
@@ -197,6 +198,7 @@ fun AppsPage(
         popupHost = {
             searchStatus.SearchPager(
                 onSearchStatusChange = actions.onSearchStatusChange,
+                isActive = isActive,
                 defaultResult = {
                     val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
                     LazyColumn(

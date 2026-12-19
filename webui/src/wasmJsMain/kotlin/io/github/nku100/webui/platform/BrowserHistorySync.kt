@@ -43,8 +43,10 @@ private const val GUARD_DEPTH = 5
  *
  * Strategy: pre-push multiple hash guard entries (#g1..#g5) when leaving the exit point.
  * Each goBack() consumes one layer. In the hashchange handler we perform the
- * Compose-side back action. When reaching the exit point, we clear all remaining
- * guards so the next back closes the Activity.
+ * Compose-side back action. Route pages pop first, then active PlatformBackHandlers
+ * consume back in reverse registration order (for example search before tab), and
+ * finally the pager falls back to Home. When reaching the exit point, we clear all
+ * remaining guards so the next back closes the Activity.
  *
  * This avoids the core issue: re-pushing hash in a hashchange handler is not
  * recognized by WebView's canGoBack() until the next event loop.
@@ -87,6 +89,13 @@ actual fun BrowserHistorySync(navigator: Navigator, mainPagerState: MainPagerSta
                 if (nav.backStackSize() > 1) {
                     // Pop a route page
                     nav.pop()
+                } else if (dispatchPlatformBackHandler()) {
+                    // A screen handler consumed back. Clear remaining guards when it
+                    // returned the pager to Home; overlay handlers keep the guards.
+                    if (pager != null && pager.selectedPage == 0 && depth > 0) {
+                        clearGuards(depth)
+                        hasGuards = false
+                    }
                 } else if (pager != null && pager.selectedPage != 0) {
                     // Go back to home tab
                     pager.animateToPage(0)

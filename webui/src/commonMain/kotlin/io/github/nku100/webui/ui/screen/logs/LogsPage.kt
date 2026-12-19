@@ -84,6 +84,7 @@ fun LogsPage(
     actions: LogsActions,
     bottomPadding: Dp,
     enableBlur: Boolean = false,
+    isActive: Boolean = true,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val dynamicTopPadding = remember(scrollBehavior) {
@@ -184,6 +185,7 @@ fun LogsPage(
         popupHost = {
             searchStatus.SearchPager(
                 onSearchStatusChange = actions.onSearchStatusChange,
+                isActive = isActive,
                 defaultResult = {
                     // SearchPager default slot is unused for logs (the main list is in SearchBox content)
                 },

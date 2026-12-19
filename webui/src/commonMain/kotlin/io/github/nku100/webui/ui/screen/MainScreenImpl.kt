@@ -197,6 +197,7 @@ fun MainScreen(viewModel: MainViewModel, uiState: MainUiState, onPagerStateReady
                 if (isCurrentPage || beyondViewportPages > 0) {
                     PlaceholderPage(
                         tab = BottomTab.entries[page],
+                        isActive = page == mainPagerState.selectedPage,
                         uiState = uiState,
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         onNavigateToTab = { mainPagerState.animateToPage(it) },

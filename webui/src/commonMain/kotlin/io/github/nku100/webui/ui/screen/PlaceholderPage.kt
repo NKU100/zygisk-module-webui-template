@@ -29,6 +29,7 @@ fun PlaceholderPage(
     bottomPadding: Dp,
     onNavigateToTab: (Int) -> Unit,
     viewModel: MainViewModel,
+    isActive: Boolean = true,
 ) {
     RecompositionTracker(label = "PlaceholderPage:${tab.name}")
     val config = uiState.config
@@ -94,6 +95,7 @@ fun PlaceholderPage(
                 ),
                 bottomPadding = bottomPadding,
                 enableBlur = config.enableBlur,
+                isActive = isActive,
             )
         }
         BottomTab.LOGS -> {
@@ -109,6 +111,7 @@ fun PlaceholderPage(
                 ),
                 bottomPadding = bottomPadding,
                 enableBlur = config.enableBlur,
+                isActive = isActive,
             )
         }
     }
