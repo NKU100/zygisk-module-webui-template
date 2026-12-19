@@ -4,7 +4,7 @@ A Zygisk module template with **Compose Multiplatform** WebUI, based on [zygisk-
 
 ## Features
 
-- **Zygisk C++ module** with CMake build system and custom libcxx
+- **Zygisk C++ module** built with CMake and the Android NDK's static libc++
 - **Compose Multiplatform WebUI** — single codebase, dual platform:
   - **Web (Wasm)**: Renders in KernelSU manager's WebView via `webroot/`
   - **Android APK**: Standalone config app for Magisk users (no WebUI support)
@@ -13,9 +13,9 @@ A Zygisk module template with **Compose Multiplatform** WebUI, based on [zygisk-
   - Shared: DampedDragAnimation (spring physics, velocity deformation), InteractiveHighlight
   - SuperSearchBar, SearchStatus state machine, StatusTag — ported from KernelSU
 - **KernelSU API abstraction** via `expect/actual` pattern (`PlatformBridge`)
-  - Full v3.0.2 API: exec (async callback), toast, listPackages, getPackagesInfo, moduleInfo, fullScreen, enableEdgeToEdge, exit
+  - Uses the KernelSU host bridge for shell commands, toasts, module metadata, app labels, and WebUI window controls
   - Browser mock data for development preview
-  - All APIs also available under **[KsuWebUIStandalone](https://github.com/NKU100/KsuWebUIStandalone)** (Magisk users without KernelSU can run the WebUI standalone)
+  - **[KsuWebUIStandalone](https://github.com/NKU100/KsuWebUIStandalone)** can host the same WebUI on Magisk
 - **ViewModel architecture** (Compose Multiplatform lifecycle 2.11.0)
   - `MainViewModel` with `viewModelScope`, `StateFlow<MainUiState>`, auto-managed search debounce
   - `MainPagerState` — cross-tab navigation with `isNavigating` guard (ported from KernelSU)
@@ -47,6 +47,7 @@ A Zygisk module template with **Compose Multiplatform** WebUI, based on [zygisk-
 │       │   └── ui/
 │       │       ├── animation/      # DampedDragAnimation, InteractiveHighlight
 │       │       ├── component/      # FloatingBottomBar, SuperSearchBar, SearchStatus, StatusTag
+│       │       ├── modifier/       # DragGestureInspector
 │       │       ├── screen/         # MainViewModel, MainPagerState, all page composables
 │       │       │   ├── home/       # HomePage
 │       │       │   ├── apps/       # AppsPage, AppProfilePage
@@ -57,27 +58,28 @@ A Zygisk module template with **Compose Multiplatform** WebUI, based on [zygisk-
 │       ├── androidMain/            # Android target
 │       │   ├── platform/           # PlatformBridge.android, PlatformBackHandler, BrowserHistorySync (no-op)
 │       │   └── ui/
+│       │       ├── animation/      # InteractiveHighlight (AGSL)
 │       │       ├── component/      # AppIconImage.android (AppIconLoader + AppIconCache)
-│       │       ├── modifier/       # DragGestureInspector (AGSL)
 │       │       ├── util/           # AppIconCache (LRU, Semaphore, Hardware Bitmap)
-│       │       └── theme/          # MaterialKolor dynamic color
-│       └── wasmJsMain/             # Web (Wasm) target
-│           ├── platform/           # KernelSU JS API bridge (v3.0.2), PlatformBackHandler, BrowserHistorySync (hash guard)
-│           └── ui/
-│               ├── component/      # AppIconImage.wasmJs (ksu://icon/ + Skia decode)
-│               └── modifier/       # DragGestureInspector (SkSL)
+│       │       └── theme/          # System theme and Android system bar appearance
+│       ├── wasmJsMain/             # Web (Wasm) target
+│       │   ├── platform/           # KernelSU JS bridge and WebView back navigation
+│       │   └── ui/
+│       │       ├── component/      # AppIconImage.wasmJs (ksu://icon/ + Skia decode)
+│       │       └── animation/      # InteractiveHighlight (SkSL)
+│       └── commonTest/             # Shared tests, runnable on the Android host JVM
+├── webui-app/                       # Standalone Android APK hosting :webui
 ├── module.gradle.kts                # Module metadata (id, name, author)
 └── build.gradle.kts                 # Global build config
 ```
 
 ## Usage
 
-### 1. Clone with submodules
+### 1. Clone the template
 
 ```bash
-git clone --recursive https://github.com/NKU100/zygisk-module-webui-template.git
-# Or if already cloned:
-git submodule update --init --recursive
+git clone https://github.com/NKU100/zygisk-module-webui-template.git
+cd zygisk-module-webui-template
 ```
 
 ### 2. Configure module metadata
@@ -114,10 +116,11 @@ Edit files under `webui/src/commonMain/` to build your configuration UI:
 
 ### Root access
 
-The installed-app inventory is queried through the authorized root shell on both
+The installed-app inventory comes from the authorized root shell on both
 Android and WebUI hosts. Grant root access to the APK or its WebUI host in your
-root manager. A failed query shows a retry notice instead of an empty inventory;
-labels and icons are optional enrichment, with package names kept when unavailable.
+root manager. A failed inventory query shows a retry notice. The WebUI uses
+`getPackagesInfo` to look up app labels and displays package names when labels
+are unavailable.
 No Xiaomi-specific installed-app permission is requested.
 
 The home page verifies UID 0 and identifies the active `su` provider from its
@@ -140,16 +143,18 @@ implementation label is currently shown.
 ./gradlew :webui:buildWebUI
 
 # Build Android APK
-./gradlew :webui:assembleDebug
+./gradlew :webui-app:assembleDebug
+
+# Run shared logic tests on the host JVM (no emulator or browser required)
+./gradlew :webui:testAndroidHostTest
 
 # Dev server (browser preview at http://localhost:8080)
 ./gradlew :webui:wasmJsBrowserDevelopmentRun
-
-# Install both Android APK and WebUI to device
-./gradlew :webui-app:installDebug :webui:install
 ```
 
-The module zip will be generated under `module/release/`.
+Find the module ZIP in `module/release/`, the standalone APK in
+`webui-app/build/outputs/apk/debug/`, and the production WebUI files in
+`webui/build/dist/wasmJs/productionExecutable/`.
 
 The native module is built for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and
 `riscv64`, using the NDK-provided static libc++ runtime for every ABI.
@@ -157,13 +162,16 @@ The native module is built for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and
 ### 6. Install
 
 ```bash
-# KernelSU
+# Install the module ZIP with KernelSU
 ./gradlew :module:installKsuRelease
 
-# Magisk
+# Install the module ZIP with Magisk
 ./gradlew :module:installMagiskRelease
 
-# Hot-reload WebUI to device (dev)
+# Install the standalone Android settings APK
+./gradlew :webui-app:installDebug
+
+# Replace webroot/ in the installed module for WebUI development (requires root)
 ./gradlew :webui:install
 ```
 

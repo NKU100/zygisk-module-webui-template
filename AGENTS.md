@@ -33,10 +33,10 @@ Zygisk module template with Compose Multiplatform WebUI. Two deployment targets:
 # Install to device
 ./gradlew :module:installKsuRelease    # KernelSU
 ./gradlew :module:installMagiskRelease  # Magisk
-./gradlew :webui:install               # Hot-reload WebUI only
+./gradlew :webui:install               # Replace webroot/ in the installed module
 ./gradlew :webui-app:installDebug       # Standalone APK
 
-# CI release (zip + update.json with SHA-256 hashes)
+# CI release (module ZIP and update metadata for a GitHub origin)
 ./gradlew :module:ciRelease
 ```
 
@@ -90,7 +90,7 @@ from application failures.
 
 ### External Build Dependencies
 
-The native module keeps `module/src/main/cpp/external/libcxx` as a git submodule. UI dependencies are resolved from Maven; there are no UI composite builds or Capsule/Backdrop submodules.
+The native module links the Android NDK's static libc++ for every configured ABI. UI dependencies are resolved from Maven repositories.
 
 ### Platform Abstraction (expect/actual)
 
@@ -122,20 +122,18 @@ When adding new platform-specific code, always create the `expect` declaration i
 
 ### Gradle
 
-- **Configuration cache is enabled**. All build script access to extra properties must use lazy `providers.extra {}` — never eager `extra["key"]`.
-- Module metadata lives in `module.gradle.kts` (root level), imported into root `build.gradle.kts`.
-- `module.gradle.kts` is applied to the root project via `apply(from = ...)` — its `extra` properties are available in root `build.gradle.kts` only.
+- **Configuration cache is enabled.** Resolve `rootProject.extra` values into plain local values during configuration. Supply task inputs through task properties or providers so task actions can run without capturing a Gradle project or script instance.
+- `settings.gradle.kts` and the root `build.gradle.kts` both apply `module.gradle.kts`. Settings reads the module ID for `rootProject.name`. Subprojects read module metadata from the root project's extras.
 
 ### Native Build (C++)
 
 - CMake 3.22.1+, C++20, **no RTTI, no exceptions, hidden visibility**
-- Custom libcxx (topjohnwu/libcxx) — does not use Android's STL
 - ccache enabled for faster rebuilds
 - yyjson used for JSON parsing in C++
 
 ### Shell Scripts & Token Replacement
 
-Module template files (`module/template/`) use `@TOKEN@` placeholders replaced at build time via Groovy `expand` in `module/build.gradle.kts`. The `module.prop` uses this pattern — values come from `module.gradle.kts` extras.
+`module/build.gradle.kts` uses Ant `ReplaceTokens` for `@TOKEN@` placeholders in the shell scripts and Gradle `expand` for `${...}` placeholders in `module.prop`. Packaging adds per-file `.sha256` sidecars inside the module ZIP. `:module:ciRelease` writes `module/release/update.json` for a GitHub origin, with the version, version code, ZIP URL, and changelog URL.
 
 ### wasmJs Development
 
@@ -150,10 +148,9 @@ Module template files (`module/template/`) use `@TOKEN@` placeholders replaced a
 
 | Library | Purpose |
 |---------|---------|
-| Miuix 0.9.4 | KernelSU-style UI components |
-| Miuix Blur 0.9.4 | Cross-platform liquid-glass and blur effects |
-| MaterialKolor 5.0.1 | Dynamic color theming (Android) |
+| Miuix | KernelSU-style UI components |
+| Miuix Blur | Cross-platform liquid-glass and blur effects |
 
 ## Version Pinning
 
-All dependency versions are in `gradle/libs.versions.toml`. Key versions: AGP 9.4.1, Kotlin 2.4.20, Compose Multiplatform 1.12.1, Gradle 9.7.1 (per wrapper). Miuix Blur declares Android API 33; `webui-app` uses a manifest override while retaining the template's minSdk 26.
+See `gradle/libs.versions.toml` for plugin and library version pins, `gradle/wrapper/gradle-wrapper.properties` for the Gradle version, and root `build.gradle.kts` for Android SDK, build tools, and NDK versions. `webui-app` uses a manifest override for Miuix Blur's API 33 requirement while retaining the template's minSdk 26.
