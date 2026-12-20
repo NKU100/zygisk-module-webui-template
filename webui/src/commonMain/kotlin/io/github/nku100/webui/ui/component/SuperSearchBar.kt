@@ -88,6 +88,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 @Composable
 fun SearchStatus.SearchBox(
     onSearchStatusChange: (SearchStatus) -> Unit,
+    isActive: Boolean = true,
     collapseBar: @Composable (SearchStatus, () -> Dp, PaddingValues) -> Unit = { searchStatus, topPadding, innerPadding ->
         SearchBarFake(searchStatus.label, topPadding, innerPadding)
     },
@@ -134,6 +135,15 @@ fun SearchStatus.SearchBox(
             )
     ) {
         collapseBar(searchStatus, searchBarTopPadding, contentPadding)
+        if (isActive && (searchStatus.isCollapsed() || searchStatus.isAnimatingExpand())) {
+            WebViewImeFocusPrimer(
+                active = searchStatus.isCollapsed(),
+                onActivate = {
+                    onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDING))
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
     }
     Box {
         AnimatedVisibility(
@@ -305,20 +315,36 @@ fun SearchBar(
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut(),
             ) {
-                Icon(
-                    imageVector = MiuixIcons.Basic.SearchCleanup,
-                    tint = colorScheme.onSurface,
-                    contentDescription = stringResource(Res.string.clear),
-                    modifier = Modifier
-                        .size(44.dp)
-                        .padding(start = 8.dp, end = 16.dp)
-                        .clickable(
-                            interactionSource = null,
-                            indication = null
-                        ) {
-                            onSearchStatusChange(searchStatus.copy(searchText = ""))
-                        },
-                )
+                val clearSearch = {
+                    onSearchStatusChange(searchStatus.copy(searchText = ""))
+                }
+                Box(modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        imageVector = MiuixIcons.Basic.SearchCleanup,
+                        tint = colorScheme.onSurface,
+                        contentDescription = stringResource(Res.string.clear),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(start = 8.dp, end = 16.dp)
+                            .clickable(
+                                interactionSource = null,
+                                indication = null
+                            ) {
+                                clearSearch()
+                            },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(start = 8.dp, end = 16.dp)
+                    ) {
+                        WebViewClearFocusGuard(
+                            active = searchStatus.searchText.isNotEmpty() && searchStatus.shouldExpand(),
+                            onClear = clearSearch,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                }
             }
         },
         modifier = Modifier

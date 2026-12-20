@@ -234,6 +234,7 @@ fun LogsPage(
         val layoutDirection = LocalLayoutDirection.current
         searchStatus.SearchBox(
             onSearchStatusChange = actions.onSearchStatusChange,
+            isActive = isActive,
             searchBarTopPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
