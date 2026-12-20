@@ -61,10 +61,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.ListPopupDefaults
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -83,10 +83,10 @@ fun LogsPage(
     state: LogsUiState,
     actions: LogsActions,
     bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
@@ -180,51 +180,6 @@ fun LogsPage(
                     scrollBehavior = scrollBehavior,
                     defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                 )
-            }
-        },
-        popupHost = {
-            searchStatus.SearchPager(
-                onSearchStatusChange = actions.onSearchStatusChange,
-                isActive = isActive,
-                defaultResult = {
-                    // SearchPager default slot is unused for logs (the main list is in SearchBox content)
-                },
-                searchBarTopPadding = dynamicTopPadding,
-            ) {
-                val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().overScrollVertical(),
-                ) {
-                    item { Spacer(Modifier.height(6.dp)) }
-                    when {
-                        state.visibleLines.isEmpty() -> {
-                            item {
-                                LogMessageCard(
-                                    message = if (searchStatus.searchText.isNotBlank()) {
-                                        stringResource(Res.string.no_matching_logs)
-                                    } else {
-                                        stringResource(Res.string.no_logs_yet)
-                                    }
-                                )
-                            }
-                        }
-                        else -> {
-                            itemsIndexed(
-                                items = newestFirstLines,
-                                key = { index, _ -> newestFirstLines.lastIndex - index },
-                            ) { index, line ->
-                                LogLineItem(
-                                    line = line,
-                                    isExpanded = expandedLogIndex.value == index,
-                                    onClick = {
-                                        expandedLogIndex.value = toggleExpandedLog(expandedLogIndex.value, index)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
-                }
             }
         },
         contentWindowInsets = WindowInsets.systemBars
@@ -337,6 +292,69 @@ fun LogsPage(
                     item { Spacer(Modifier.height(bottomPadding)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun LogsSearchOverlay(
+    state: LogsUiState,
+    actions: LogsActions,
+    bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
+    isActive: Boolean = true,
+) {
+    val searchStatus = state.searchStatus
+    val dynamicTopPadding = remember(scrollBehavior) {
+        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
+    }
+    val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
+    val newestFirstLines = remember(state.visibleLines) { state.visibleLines.asReversed() }
+    LaunchedEffect(state.visibleLines) {
+        expandedLogIndex.value = null
+    }
+
+    searchStatus.SearchPager(
+        onSearchStatusChange = actions.onSearchStatusChange,
+        isActive = isActive,
+        defaultResult = {
+            // SearchPager default slot is unused for logs (the main list is in SearchBox content)
+        },
+        searchBarTopPadding = dynamicTopPadding,
+    ) {
+        val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().overScrollVertical(),
+        ) {
+            item { Spacer(Modifier.height(6.dp)) }
+            when {
+                state.visibleLines.isEmpty() -> {
+                    item {
+                        LogMessageCard(
+                            message = if (searchStatus.searchText.isNotBlank()) {
+                                stringResource(Res.string.no_matching_logs)
+                            } else {
+                                stringResource(Res.string.no_logs_yet)
+                            }
+                        )
+                    }
+                }
+                else -> {
+                    itemsIndexed(
+                        items = newestFirstLines,
+                        key = { index, _ -> newestFirstLines.lastIndex - index },
+                    ) { index, line ->
+                        LogLineItem(
+                            line = line,
+                            isExpanded = expandedLogIndex.value == index,
+                            onClick = {
+                                expandedLogIndex.value = toggleExpandedLog(expandedLogIndex.value, index)
+                            },
+                        )
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
         }
     }
 }

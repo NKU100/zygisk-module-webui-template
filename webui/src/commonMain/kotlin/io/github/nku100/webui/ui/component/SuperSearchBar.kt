@@ -212,10 +212,10 @@ fun SearchStatus.SearchPager(
             .fillMaxSize()
             .zIndex(5f)
             .drawBehind { drawRect(surfaceColor.copy(alpha = surfaceAlpha)) }
-            .semantics { onClick { false } }
             .then(
                 if (!searchStatus.isCollapsed()) {
                     Modifier
+                        .semantics { onClick { false } }
                         .pointerInput(Unit) { detectTapGestures { } }
                         .draggable(
                             state = rememberDraggableState { },

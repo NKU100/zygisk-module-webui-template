@@ -65,10 +65,10 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.ListPopupDefaults
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
@@ -107,11 +107,11 @@ fun AppsPage(
     state: AppsUiState,
     actions: AppsActions,
     bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
     val searchStatus = state.searchStatus
-    val scrollBehavior = MiuixScrollBehavior()
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
@@ -130,10 +130,7 @@ fun AppsPage(
     // displayPackages: list filtered by showSystemApps (for main list)
     // Targeted apps are always shown even if showSystemApps=false, mirroring KSU's filterAndSort
     val displayPackages by remember(state.packages, state.showSystemApps, state.targetPackages) {
-        derivedStateOf {
-            if (state.showSystemApps) state.packages
-            else state.packages.filter { !it.isSystemApp || it.packageName in state.targetPackages }
-        }
+        derivedStateOf { filterDisplayPackages(state) }
     }
     // searchResults come from ViewModel (already filtered + resultStatus managed)
     val searchResults = state.searchResults
@@ -192,48 +189,6 @@ fun AppsPage(
                         summary = stringResource(Res.string.root_retry_hint),
                         onClick = actions.onRefresh,
                     )
-                }
-            }
-        },
-        popupHost = {
-            searchStatus.SearchPager(
-                onSearchStatusChange = actions.onSearchStatusChange,
-                isActive = isActive,
-                defaultResult = {
-                    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().overScrollVertical(),
-                    ) {
-                        item { Spacer(Modifier.height(6.dp)) }
-                        items(displayPackages, key = { it.packageName }) { pkg ->
-                            val isTarget = state.targetPackages.contains(pkg.packageName)
-                            AppItem(
-                                packageInfo = pkg,
-                                isTarget = isTarget,
-                                onClick = { actions.onNavigateToProfile(pkg.packageName) },
-                            )
-                        }
-                        item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
-                    }
-                },
-                searchBarTopPadding = dynamicTopPadding,
-            ) {
-                val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .overScrollVertical(),
-                ) {
-                    item { Spacer(Modifier.height(6.dp)) }
-                    items(searchResults, key = { it.packageName }) { pkg ->
-                        val isTarget = state.targetPackages.contains(pkg.packageName)
-                        AppItem(
-                            packageInfo = pkg,
-                            isTarget = isTarget,
-                            onClick = { actions.onNavigateToProfile(pkg.packageName) },
-                        )
-                    }
-                    item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
                 }
             }
         },
@@ -318,6 +273,72 @@ fun AppsPage(
         }
     }
 }
+
+@Composable
+fun AppsSearchOverlay(
+    state: AppsUiState,
+    actions: AppsActions,
+    bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
+    isActive: Boolean = true,
+) {
+    val searchStatus = state.searchStatus
+    val dynamicTopPadding = remember(scrollBehavior) {
+        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
+    }
+    val displayPackages by remember(state.packages, state.showSystemApps, state.targetPackages) {
+        derivedStateOf { filterDisplayPackages(state) }
+    }
+    val searchResults = state.searchResults
+
+    searchStatus.SearchPager(
+        onSearchStatusChange = actions.onSearchStatusChange,
+        isActive = isActive,
+        defaultResult = {
+            val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().overScrollVertical(),
+            ) {
+                item { Spacer(Modifier.height(6.dp)) }
+                items(displayPackages, key = { it.packageName }) { pkg ->
+                    val isTarget = state.targetPackages.contains(pkg.packageName)
+                    AppItem(
+                        packageInfo = pkg,
+                        isTarget = isTarget,
+                        onClick = { actions.onNavigateToProfile(pkg.packageName) },
+                    )
+                }
+                item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
+            }
+        },
+        searchBarTopPadding = dynamicTopPadding,
+    ) {
+        val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .overScrollVertical(),
+        ) {
+            item { Spacer(Modifier.height(6.dp)) }
+            items(searchResults, key = { it.packageName }) { pkg ->
+                val isTarget = state.targetPackages.contains(pkg.packageName)
+                AppItem(
+                    packageInfo = pkg,
+                    isTarget = isTarget,
+                    onClick = { actions.onNavigateToProfile(pkg.packageName) },
+                )
+            }
+            item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
+        }
+    }
+}
+
+private fun filterDisplayPackages(state: AppsUiState): List<PackageInfo> =
+    if (state.showSystemApps) {
+        state.packages
+    } else {
+        state.packages.filter { !it.isSystemApp || it.packageName in state.targetPackages }
+    }
 
 @Composable
 private fun AppItem(
