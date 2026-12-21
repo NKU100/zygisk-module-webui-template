@@ -27,12 +27,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -57,37 +56,35 @@ import io.github.nku100.webui.generated.resources.tab_apps
 import io.github.nku100.webui.generated.resources.targeted
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.ui.component.AppIconImage
-import io.github.nku100.webui.ui.component.OverlayBackHandler
+import io.github.nku100.webui.ui.component.GlassMenuButton
 import io.github.nku100.webui.ui.component.SearchAnchor
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.StatusTag
+import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
 import io.github.nku100.webui.ui.util.RecompositionTracker
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.ListPopupDefaults
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -110,10 +107,11 @@ fun AppsPage(
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
-    val dynamicTopPadding = remember(scrollBehavior) {
-        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
-    }
+    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
+    val searchContentScrolled by remember(scrollBehavior) {
+        derivedStateOf { scrollBehavior.state.visualContentOffset < -1f }
+    }
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val prevRefreshing = remember { booleanArrayOf(false) }
@@ -128,53 +126,31 @@ fun AppsPage(
     Scaffold(
         topBar = {
             Column {
-                SearchTopBarAnim(
-                    visible = searchPanelCollapsed,
-                    modifier = Modifier.topBarInsetsPadding(),
-                    blurBackdrop = blurBackdrop,
-                ) {
-                    TopAppBar(
-                        color = if (enableBlur) Color.Transparent else colorScheme.surface,
+                SearchTopBarAnim(visible = searchPanelCollapsed) {
+                    GlassTopAppBar(
                         title = stringResource(Res.string.tab_apps),
+                        contentModifier = Modifier.topBarInsetsPadding(),
+                        backdrop = blurBackdrop,
+                        bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                        progressiveBlur = enableBlur,
+                        scrollBehavior = scrollBehavior,
+                        defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                         actions = {
-                            val showTopPopup = remember { mutableStateOf(false) }
-                            OverlayBackHandler(enabled = showTopPopup.value) {
-                                showTopPopup.value = false
-                            }
-                            OverlayListPopup(
-                                show = showTopPopup.value,
-                                popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
-                                alignment = PopupPositionProvider.Align.TopEnd,
-                                onDismissRequest = { showTopPopup.value = false },
-                                content = {
-                                    ListPopupColumn {
-                                        DropdownImpl(
-                                            text = stringResource(Res.string.show_system_apps),
-                                            isSelected = state.showSystemApps,
-                                            optionSize = 1,
-                                            onSelectedIndexChange = {
-                                                actions.onToggleShowSystemApps()
-                                                showTopPopup.value = false
-                                            },
-                                            index = 0,
-                                        )
-                                    }
-                                },
-                            )
-                            IconButton(
-                                modifier = Modifier.padding(end = 16.dp),
-                                onClick = { showTopPopup.value = true },
-                                holdDownState = showTopPopup.value,
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.MoreCircle,
-                                    tint = colorScheme.onSurface,
-                                    contentDescription = stringResource(Res.string.more_options),
+                            GlassMenuButton(
+                                icon = MiuixIcons.Symbol.More.toImageVector(),
+                                contentDescription = stringResource(Res.string.more_options),
+                                backdrop = blurBackdrop,
+                            ) { dismiss ->
+                                GlassPopupItem(
+                                    text = stringResource(Res.string.show_system_apps),
+                                    selected = state.showSystemApps,
+                                    onClick = {
+                                        dismiss()
+                                        actions.onToggleShowSystemApps()
+                                    },
                                 )
                             }
                         },
-                        scrollBehavior = scrollBehavior,
-                        defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                     )
                 }
                 if (state.packageListFailed) {
@@ -195,6 +171,7 @@ fun AppsPage(
             state = searchPanel,
             label = stringResource(Res.string.search_apps),
             isActive = isActive,
+            isContentScrolled = searchContentScrolled,
             topPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
@@ -278,9 +255,7 @@ fun AppsSearchOverlay(
     scrollBehavior: ScrollBehavior,
     isActive: Boolean = true,
 ) {
-    val dynamicTopPadding = remember(scrollBehavior) {
-        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
-    }
+    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val displayPackages = state.visiblePackages
     val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     SearchPanelOverlay(
@@ -401,7 +376,7 @@ private fun AppItem(
                     }
                     .padding(start = 8.dp)
                     .size(width = 10.dp, height = 16.dp),
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(colorScheme.onSurfaceVariantActions),
             )

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -20,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -30,31 +30,29 @@ import io.github.nku100.webui.data.PackageSettings
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.ui.component.AppIconImage
+import io.github.nku100.webui.ui.component.GlassMenuButton
 import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
-import io.github.nku100.webui.ui.util.topBarModifier
+import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import io.github.nku100.webui.ui.component.EditableTextPreference
-import io.github.nku100.webui.ui.component.OverlayBackHandler
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -88,71 +86,53 @@ fun AppProfilePage(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.topBarModifier(blurBackdrop),
-                color = if (enableBlur) Color.Transparent else colorScheme.surface,
+            GlassTopAppBar(
                 title = state.packageInfo.label,
+                contentModifier = Modifier.topBarInsetsPadding(),
+                backdrop = blurBackdrop,
+                bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                progressiveBlur = enableBlur,
+                scrollBehavior = scrollBehavior,
+                defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                 navigationIcon = {
-                    IconButton(
-                        modifier = Modifier.padding(start = 16.dp),
-                        onClick = actions.onBack,
-                    ) {
+                    GlassIconButton(onClick = actions.onBack) {
                         Icon(
-                            imageVector = MiuixIcons.Back,
+                            imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                            modifier = Modifier.size(28.dp),
                             tint = colorScheme.onSurface,
                             contentDescription = stringResource(Res.string.back),
                         )
                     }
                 },
                 actions = {
-                    val showPopup = remember { mutableStateOf(false) }
-                    OverlayBackHandler(enabled = showPopup.value) {
-                        showPopup.value = false
-                    }
-                    OverlayListPopup(
-                        show = showPopup.value,
-                        popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
-                        alignment = PopupPositionProvider.Align.TopEnd,
-                        onDismissRequest = { showPopup.value = false },
-                        content = {
-                            ListPopupColumn {
-                                listOf(
-                                    stringResource(Res.string.launch_app),
-                                    stringResource(Res.string.force_stop),
-                                    stringResource(Res.string.restart_app),
-                                ).forEachIndexed { index, text ->
-                                    DropdownImpl(
-                                        text = text,
-                                        optionSize = 3,
-                                        isSelected = false,
-                                        index = index,
-                                        onSelectedIndexChange = { i ->
-                                            when (i) {
-                                                0 -> actions.onLaunchApp()
-                                                1 -> actions.onForceStopApp()
-                                                2 -> actions.onRestartApp()
-                                            }
-                                            showPopup.value = false
-                                        },
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    IconButton(
-                        modifier = Modifier.padding(end = 16.dp),
-                        onClick = { showPopup.value = true },
-                        holdDownState = showPopup.value,
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.MoreCircle,
-                            tint = colorScheme.onSurface,
-                            contentDescription = stringResource(Res.string.more_options),
+                    GlassMenuButton(
+                        icon = MiuixIcons.Symbol.More.toImageVector(),
+                        contentDescription = stringResource(Res.string.more_options),
+                        backdrop = blurBackdrop,
+                    ) { dismiss ->
+                        GlassPopupItem(
+                            text = stringResource(Res.string.launch_app),
+                            onClick = {
+                                dismiss()
+                                actions.onLaunchApp()
+                            },
+                        )
+                        GlassPopupItem(
+                            text = stringResource(Res.string.force_stop),
+                            onClick = {
+                                dismiss()
+                                actions.onForceStopApp()
+                            },
+                        )
+                        GlassPopupItem(
+                            text = stringResource(Res.string.restart_app),
+                            onClick = {
+                                dismiss()
+                                actions.onRestartApp()
+                            },
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior,
-                defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
             )
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
@@ -231,7 +211,8 @@ fun AppProfilePage(
                     val logLevelOptions = listOf("DEBUG", "INFO", "WARN")
                     val expanded = remember { mutableStateOf(false) }
                     TrackOverlayBackDepth(expanded.value)
-                    OverlayDropdownPreference(
+                    GlassDropdownPreference(
+                        backdrop = blurBackdrop,
                         title = stringResource(Res.string.log_level),
                         summary = stringResource(Res.string.log_level_summary),
                         items = logLevelOptions,

@@ -2,6 +2,7 @@ package io.github.nku100.webui.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +18,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,7 +66,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
@@ -75,26 +79,123 @@ import io.github.nku100.webui.generated.resources.clear
 import io.github.nku100.webui.generated.resources.search
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.platform.statusBarTopPadding
-import io.github.nku100.webui.ui.util.defaultBlurEffect
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.SearchClearButton
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.edgeStroke
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+
+private val SearchCapsuleShape = GlassShape(22.5.dp)
+private val SearchBarRestTopPadding = 12.dp
+
+@Composable
+internal fun rememberSearchBarTopPadding(scrollBehavior: ScrollBehavior): () -> Dp =
+    remember(scrollBehavior) {
+        {
+            val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+            max(
+                GlassTopAppBarDefaults.BandOverhang,
+                SearchBarRestTopPadding * (1f - collapsedFraction),
+            )
+        }
+    }
+
+@Composable
+private fun Modifier.searchCapsule(backdrop: LayerBackdrop?): Modifier {
+    val isDark = colorScheme.background.luminance() < 0.5f
+    return glassPanel(
+        backdrop = backdrop,
+        shape = SearchCapsuleShape,
+        style = GlassDefaults.style(isDark),
+        material = GlassSearchOverlayDefaults.material(),
+        stroke = GlassSearchOverlayDefaults.stroke(),
+        shadow = GlassSearchOverlayDefaults.shadow(),
+        shading = false,
+        fallback = Modifier
+            .clip(SearchCapsuleShape)
+            .background(colorScheme.surfaceContainerHigh),
+    )
+}
+
+@Composable
+private fun SearchCapsuleSurface(
+    modifier: Modifier = Modifier,
+    backdrop: LayerBackdrop?,
+    glassProgress: State<Float>,
+    content: @Composable () -> Unit,
+) {
+    val isDark = colorScheme.background.luminance() < 0.5f
+    val showGlass by remember(backdrop) {
+        derivedStateOf { backdrop != null && glassProgress.value > 0.001f }
+    }
+    val stroke = GlassSearchOverlayDefaults.stroke()
+    Box(
+        modifier = modifier.glassShadow(
+            shape = SearchCapsuleShape,
+            shadow = GlassSearchOverlayDefaults.shadow(),
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(SearchCapsuleShape)
+                .background(colorScheme.surfaceContainerHigh)
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    alpha = (1f - glassProgress.value).coerceIn(0f, 1f)
+                }
+                .edgeStroke(
+                    shape = SearchCapsuleShape,
+                    stroke = stroke,
+                )
+        )
+        if (showGlass && backdrop != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = glassProgress.value }
+                    .glass(
+                        backdrop = backdrop,
+                        shape = SearchCapsuleShape,
+                        style = GlassDefaults.style(isDark),
+                        material = GlassSearchOverlayDefaults.material(),
+                        stroke = stroke,
+                        shading = false,
+                    )
+            )
+        }
+        content()
+    }
+}
 
 @Composable
 fun SearchAnchor(
     state: SearchPanelState,
     label: String,
     isActive: Boolean = true,
+    isContentScrolled: Boolean = false,
     topPadding: () -> Dp = { 12.dp },
     contentPadding: PaddingValues = PaddingValues(0.dp),
     blurBackdrop: LayerBackdrop? = null,
-    @Suppress("UNUSED_PARAMETER") enableBlur: Boolean = false,
+    enableBlur: Boolean = false,
     onExpand: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable (MutableState<Dp>) -> Unit,
@@ -103,6 +204,11 @@ fun SearchAnchor(
     val boxHeight = remember { mutableStateOf(0.dp) }
     val currentOnExpand by rememberUpdatedState(onExpand)
     val phase = state.phase
+    val glassProgress = animateFloatAsState(
+        targetValue = if (enableBlur && isContentScrolled && blurBackdrop != null) 1f else 0f,
+        animationSpec = tween(450, easing = LinearEasing),
+        label = "SearchCapsuleGlass",
+    )
     val anchorOffsetPx = with(density) {
         (state.anchorOffsetY.value * density.density * 0.9f).toInt()
     }
@@ -126,18 +232,13 @@ fun SearchAnchor(
                     currentOnExpand()
                 }
             }
-            .then(
-                if (blurBackdrop != null) {
-                    Modifier.defaultBlurEffect(blurBackdrop)
-                } else {
-                    Modifier.background(colorScheme.surface)
-                }
-            )
     ) {
         SearchBarFake(
             label = label,
             searchBarTopPadding = topPadding,
             innerPadding = contentPadding,
+            blurBackdrop = blurBackdrop,
+            glassProgress = glassProgress,
         )
         if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
             SearchImeFocusPrimer(
@@ -273,21 +374,20 @@ fun SearchPanelOverlay(
                 enter = expandHorizontally() + slideInHorizontally(initialOffsetX = { it }),
                 exit = shrinkHorizontally() + slideOutHorizontally(targetOffsetX = { it }),
             ) {
-                Text(
-                    text = stringResource(Res.string.cancel),
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.primary,
+                Box(
                     modifier = Modifier
-                        .padding(start = 4.dp, end = 16.dp, bottom = 6.dp)
+                        .padding(start = 8.dp, end = 12.dp, bottom = 6.dp)
                         .deferredTopPadding(topPadding)
-                        .clickable(
-                            interactionSource = null,
-                            enabled = phase == SearchPanelPhase.Expanded,
-                            indication = null,
-                        ) {
-                            currentOnCancel()
-                        },
-                )
+                ) {
+                    GlassIconButton(onClick = currentOnCancel) {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                            contentDescription = stringResource(Res.string.cancel),
+                            modifier = Modifier.size(28.dp),
+                            tint = colorScheme.onSurface,
+                        )
+                    }
+                }
             }
         }
         AnimatedVisibility(
@@ -324,9 +424,10 @@ fun SearchQueryField(
         query = query,
         onQueryChange = onQueryChange,
         label = "",
+        color = Color.Transparent,
         leadingIcon = {
             Icon(
-                imageVector = MiuixIcons.Basic.Search,
+                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                 contentDescription = stringResource(Res.string.search),
                 modifier = Modifier
                     .size(44.dp)
@@ -342,19 +443,12 @@ fun SearchQueryField(
             ) {
                 val clearSearch = { onQueryChange("") }
                 Box(modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = MiuixIcons.Basic.SearchCleanup,
-                        tint = colorScheme.onSurface,
-                        contentDescription = stringResource(Res.string.clear),
+                    SearchClearButton(
+                        onClick = clearSearch,
                         modifier = Modifier
                             .matchParentSize()
-                            .padding(start = 8.dp, end = 16.dp)
-                            .clickable(
-                                interactionSource = null,
-                                indication = null,
-                            ) {
-                                clearSearch()
-                            },
+                            .padding(start = 8.dp, end = 16.dp),
+                        contentDescription = stringResource(Res.string.clear),
                     )
                     Box(
                         modifier = Modifier
@@ -375,6 +469,7 @@ fun SearchQueryField(
             .padding(horizontal = 12.dp)
             .deferredTopPadding(searchBarTopPadding)
             .padding(bottom = 6.dp)
+            .searchCapsule(backdrop = null)
             .focusRequester(focusRequester),
         onSearch = { },
         expanded = expanded,
@@ -393,25 +488,12 @@ private fun SearchBarFake(
     label: String,
     searchBarTopPadding: () -> Dp = { 12.dp },
     innerPadding: PaddingValues = PaddingValues(0.dp),
-    enableBlur: Boolean = false,
+    blurBackdrop: LayerBackdrop? = null,
+    glassProgress: State<Float>,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    InputField(
-        query = "",
-        onQueryChange = { },
-        label = label,
-        leadingIcon = {
-            Icon(
-                imageVector = MiuixIcons.Basic.Search,
-                contentDescription = stringResource(Res.string.search),
-                modifier = Modifier
-                    .size(44.dp)
-                    .padding(start = 16.dp, end = 8.dp),
-                tint = colorScheme.onSurfaceContainerHigh,
-            )
-        },
+    SearchCapsuleSurface(
         modifier = Modifier
-            .let { if (!enableBlur) it.background(colorScheme.surface) else it }
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .padding(
@@ -420,18 +502,37 @@ private fun SearchBarFake(
             )
             .deferredTopPadding(searchBarTopPadding)
             .padding(bottom = 6.dp),
-        onSearch = { },
-        enabled = false,
-        expanded = false,
-        onExpandedChange = { },
-    )
+        backdrop = blurBackdrop,
+        glassProgress = glassProgress,
+    ) {
+        InputField(
+            query = "",
+            onQueryChange = { },
+            label = label,
+            color = Color.Transparent,
+            leadingIcon = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+                    contentDescription = stringResource(Res.string.search),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .padding(start = 16.dp, end = 8.dp),
+                    tint = colorScheme.onSurfaceContainerHigh,
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            onSearch = { },
+            enabled = false,
+            expanded = false,
+            onExpandedChange = { },
+        )
+    }
 }
 
 @Composable
 fun SearchTopBarAnim(
     visible: Boolean,
     modifier: Modifier = Modifier,
-    blurBackdrop: LayerBackdrop? = null,
     content: @Composable () -> Unit,
 ) {
     val topAppBarAlpha by animateFloatAsState(
@@ -439,25 +540,12 @@ fun SearchTopBarAnim(
         animationSpec = tween(if (visible) 550 else 0, easing = FastOutSlowInEasing),
         label = "SearchTopAppBarAlpha",
     )
-    Box {
+    Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .then(
-                    if (blurBackdrop != null) {
-                        Modifier.defaultBlurEffect(blurBackdrop)
-                    } else {
-                        Modifier.background(colorScheme.surface)
-                    }
-                )
-        )
-        Box(modifier = modifier) {
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { alpha = topAppBarAlpha }
-            ) {
-                content()
-            }
+                .graphicsLayer { alpha = topAppBarAlpha }
+        ) {
+            content()
         }
     }
 }

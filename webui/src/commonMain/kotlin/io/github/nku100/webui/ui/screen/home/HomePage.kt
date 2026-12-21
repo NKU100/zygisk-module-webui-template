@@ -42,8 +42,9 @@ import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.platform.openUrl
 import org.jetbrains.compose.resources.stringResource
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
-import io.github.nku100.webui.ui.util.topBarModifier
+import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -51,10 +52,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -92,10 +94,12 @@ fun HomePage(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.topBarModifier(blurBackdrop),
-                color = if (enableBlur) Color.Transparent else colorScheme.surface,
+            GlassTopAppBar(
                 title = state.moduleName,
+                contentModifier = Modifier.topBarInsetsPadding(),
+                backdrop = blurBackdrop,
+                bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                progressiveBlur = enableBlur,
                 scrollBehavior = scrollBehavior,
                 defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
             )
@@ -314,7 +318,7 @@ private fun SourceCodeCard(onOpenUrl: () -> Unit) {
             summary = stringResource(Res.string.view_on_github),
             endActions = {
                 Icon(
-                    imageVector = MiuixIcons.Link,
+                    imageVector = MiuixIcons.Symbol.Link.toImageVector(),
                     tint = colorScheme.onSurface,
                     contentDescription = null
                 )

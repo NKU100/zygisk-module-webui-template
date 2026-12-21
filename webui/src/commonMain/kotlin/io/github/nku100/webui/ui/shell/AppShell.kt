@@ -142,10 +142,7 @@ fun AppShell(
 
     val surfaceColor = MiuixTheme.colorScheme.surface
     val blurBackdrop = rememberDefaultBlurBackdrop(config.enableBlur)
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
     val items = BottomTab.entries.map { tab ->
         NavigationItem(label = stringResource(tab.labelRes), icon = tab.icon)

@@ -15,32 +15,33 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContactPage
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.rounded.Update
 import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
-import io.github.nku100.webui.ui.util.topBarModifier
+import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -58,10 +59,12 @@ fun SettingsPage(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.topBarModifier(blurBackdrop),
-                color = if (enableBlur) Color.Transparent else colorScheme.surface,
+            GlassTopAppBar(
                 title = stringResource(Res.string.tab_settings),
+                contentModifier = Modifier.topBarInsetsPadding(),
+                backdrop = blurBackdrop,
+                bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                progressiveBlur = enableBlur,
                 scrollBehavior = scrollBehavior,
                 defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
             )
@@ -91,7 +94,7 @@ fun SettingsPage(
                         summary = stringResource(Res.string.module_enabled_summary),
                         startAction = {
                             Icon(
-                                Icons.Rounded.PowerSettingsNew,
+                                MiuixIcons.Symbol.Power.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.module_enabled),
                                 tint = colorScheme.onBackground
@@ -115,7 +118,7 @@ fun SettingsPage(
                         summary = stringResource(Res.string.theme_settings_summary),
                         startAction = {
                             Icon(
-                                Icons.Rounded.Palette,
+                                MiuixIcons.Symbol.Theme.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.theme_settings),
                                 tint = colorScheme.onBackground
@@ -142,13 +145,14 @@ fun SettingsPage(
                         }
                         val expanded = remember { mutableStateOf(false) }
                         TrackOverlayBackDepth(expanded.value)
-                        OverlayDropdownPreference(
+                        GlassDropdownPreference(
+                            backdrop = blurBackdrop,
                             items = channelItems,
                             title = stringResource(Res.string.update_channel),
                             summary = stringResource(Res.string.update_channel_summary),
                             startAction = {
                                 Icon(
-                                    Icons.Rounded.Update,
+                                    MiuixIcons.Symbol.SystemUpdate.toImageVector(),
                                     modifier = Modifier.padding(end = 6.dp),
                                     contentDescription = stringResource(Res.string.update_channel),
                                     tint = colorScheme.onBackground
@@ -176,7 +180,7 @@ fun SettingsPage(
                         summary = stringResource(Res.string.about_summary),
                         startAction = {
                             Icon(
-                                Icons.Rounded.ContactPage,
+                                MiuixIcons.Symbol.Info.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.about),
                                 tint = colorScheme.onBackground
