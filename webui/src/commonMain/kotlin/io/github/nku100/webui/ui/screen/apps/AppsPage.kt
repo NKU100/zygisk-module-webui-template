@@ -57,6 +57,7 @@ import io.github.nku100.webui.generated.resources.tab_apps
 import io.github.nku100.webui.generated.resources.targeted
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.ui.component.AppIconImage
+import io.github.nku100.webui.ui.component.OverlayBackHandler
 import io.github.nku100.webui.ui.component.SearchAnchor
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
@@ -137,6 +138,9 @@ fun AppsPage(
                         title = stringResource(Res.string.tab_apps),
                         actions = {
                             val showTopPopup = remember { mutableStateOf(false) }
+                            OverlayBackHandler(enabled = showTopPopup.value) {
+                                showTopPopup.value = false
+                            }
                             OverlayListPopup(
                                 show = showTopPopup.value,
                                 popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,

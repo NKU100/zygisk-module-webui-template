@@ -27,6 +27,8 @@ import io.github.nku100.webui.platform.PlatformKind
 import io.github.nku100.webui.platform.navigationBarBottomPadding
 import io.github.nku100.webui.platform.platformKind
 import io.github.nku100.webui.ui.component.SearchPanelState
+import io.github.nku100.webui.ui.component.LocalOverlayBackState
+import io.github.nku100.webui.ui.component.OverlayBackState
 import io.github.nku100.webui.ui.navigation.LocalNavigator
 import io.github.nku100.webui.ui.navigation.Route
 import io.github.nku100.webui.ui.navigation.rememberNavigator
@@ -59,6 +61,7 @@ fun App() {
     val shellBackState = remember { ShellBackState(mainPagerState.selectedPage) }
     val appsSearchPanel = remember { SearchPanelState() }
     val logsSearchPanel = remember { SearchPanelState() }
+    val overlayBackState = remember { OverlayBackState() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(pagerState.currentPage) {
@@ -70,6 +73,7 @@ fun App() {
             routeDepth = navigator.backStackSize(),
             selectedTab = shellBackState.selectedTab,
             searchOpen = shellBackState.searchOpen,
+            overlayDepth = overlayBackState.depth,
         )
         when (resolveBack(snapshot)) {
             BackAction.HideIme -> keyboardController?.hide()
@@ -84,6 +88,7 @@ fun App() {
         routeDepth = navigator.backStackSize(),
         selectedTab = shellBackState.selectedTab,
         searchOpen = shellBackState.searchOpen,
+        overlayDepth = overlayBackState.depth,
     )
     val dispatcherEnabled = when (platformKind) {
         PlatformKind.ANDROID ->
@@ -104,7 +109,10 @@ fun App() {
         enableMonet = config.enableMonet,
         pageScale = config.pageScale,
     ) {
-        CompositionLocalProvider(LocalNavigator provides navigator) {
+        CompositionLocalProvider(
+            LocalNavigator provides navigator,
+            LocalOverlayBackState provides overlayBackState,
+        ) {
             NavDisplay(
                 backStack = navigator.backStack,
                 entryDecorators = listOf(

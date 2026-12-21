@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nku100.webui.ui.theme.ThemeMode
+import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarModifier
@@ -136,6 +138,8 @@ fun ThemeSettingsPage(
                             ThemeMode.DARK -> stringResource(Res.string.theme_dark)
                         }
                     }
+                    val expanded = remember { mutableStateOf(false) }
+                    TrackOverlayBackDepth(expanded.value)
                     OverlayDropdownPreference(
                         title = stringResource(Res.string.theme_mode),
                         summary = stringResource(Res.string.theme_mode_summary),
@@ -149,6 +153,7 @@ fun ThemeSettingsPage(
                             )
                         },
                         selectedIndex = ThemeMode.entries.indexOf(uiState.themeMode),
+                        onExpandedChange = { expanded.value = it },
                         onSelectedIndexChange = { actions.onThemeModeChange(ThemeMode.entries[it]) },
                     )
                     SwitchPreference(

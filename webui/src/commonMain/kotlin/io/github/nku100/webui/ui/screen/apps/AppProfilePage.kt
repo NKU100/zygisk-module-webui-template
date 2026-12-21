@@ -30,6 +30,7 @@ import io.github.nku100.webui.data.PackageSettings
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.ui.component.AppIconImage
+import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarModifier
@@ -50,6 +51,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import io.github.nku100.webui.ui.component.EditableTextPreference
+import io.github.nku100.webui.ui.component.OverlayBackHandler
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.MoreCircle
@@ -104,6 +106,9 @@ fun AppProfilePage(
                 },
                 actions = {
                     val showPopup = remember { mutableStateOf(false) }
+                    OverlayBackHandler(enabled = showPopup.value) {
+                        showPopup.value = false
+                    }
                     OverlayListPopup(
                         show = showPopup.value,
                         popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
@@ -224,11 +229,14 @@ fun AppProfilePage(
                         .padding(bottom = 12.dp),
                 ) {
                     val logLevelOptions = listOf("DEBUG", "INFO", "WARN")
+                    val expanded = remember { mutableStateOf(false) }
+                    TrackOverlayBackDepth(expanded.value)
                     OverlayDropdownPreference(
                         title = stringResource(Res.string.log_level),
                         summary = stringResource(Res.string.log_level_summary),
                         items = logLevelOptions,
                         selectedIndex = logLevelOptions.indexOf(settings.logLevel).coerceAtLeast(0),
+                        onExpandedChange = { expanded.value = it },
                         onSelectedIndexChange = { idx ->
                             actions.onSaveSettings(settings.copy(logLevel = logLevelOptions[idx]))
                         },

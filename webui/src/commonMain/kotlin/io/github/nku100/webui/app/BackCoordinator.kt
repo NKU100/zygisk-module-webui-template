@@ -5,6 +5,7 @@ data class BackSnapshot(
     val selectedTab: Int,
     val searchOpen: Boolean,
     val imeVisible: Boolean = false,
+    val overlayDepth: Int = 0,
 )
 
 enum class BackAction {
@@ -23,9 +24,11 @@ fun resolveBack(snapshot: BackSnapshot): BackAction = when {
     else -> BackAction.Exit
 }
 
-fun canHandleBack(snapshot: BackSnapshot): Boolean = resolveBack(snapshot) != BackAction.Exit
+fun canHandleBack(snapshot: BackSnapshot): Boolean =
+    resolveBack(snapshot) != BackAction.Exit || snapshot.overlayDepth > 0
 
 fun pendingBackDepth(snapshot: BackSnapshot): Int =
     (snapshot.routeDepth - 1).coerceAtLeast(0) +
+        snapshot.overlayDepth.coerceAtLeast(0) +
         (if (snapshot.searchOpen) 1 else 0) +
         (if (snapshot.selectedTab != 0) 1 else 0)
