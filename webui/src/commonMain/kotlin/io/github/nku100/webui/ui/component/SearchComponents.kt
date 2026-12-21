@@ -59,7 +59,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -182,7 +181,6 @@ fun SearchPanelOverlay(
     val expandedTarget = phase == SearchPanelPhase.Expanding || phase == SearchPanelPhase.Expanded
     val currentOnCloseCompleted by rememberUpdatedState(onCloseCompleted)
     val currentOnCancel by rememberUpdatedState(onCancel)
-    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
 
     val systemBarsPadding = if (isAndroidPlatform) {
         WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
@@ -250,9 +248,8 @@ fun SearchPanelOverlay(
                         .background(colorScheme.surface),
                 ) {
                     SearchQueryField(
-                        label = label,
                         query = query,
-                        onQueryChange = { currentOnQueryChange(it) },
+                        onQueryChange = onQueryChange,
                         expanded = expandedTarget,
                         onExpandedChange = { expanded ->
                             if (expanded) {
@@ -314,7 +311,6 @@ fun SearchPanelOverlay(
 
 @Composable
 fun SearchQueryField(
-    label: String,
     query: String,
     onQueryChange: (String) -> Unit,
     expanded: Boolean,
@@ -379,13 +375,12 @@ fun SearchQueryField(
             .padding(horizontal = 12.dp)
             .deferredTopPadding(searchBarTopPadding)
             .padding(bottom = 6.dp)
-            .focusRequester(focusRequester)
-            .semantics { contentDescription = label },
+            .focusRequester(focusRequester),
         onSearch = { },
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     )
-    LaunchedEffect(expanded) {
+    LaunchedEffect(Unit) {
         if (!requestedFocus && expanded) {
             focusRequester.requestFocus()
             requestedFocus = true
