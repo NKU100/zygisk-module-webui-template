@@ -13,6 +13,20 @@ fail() {
   exit 1
 }
 
+# Newline-delimited lookup keeps exact file matching compatible with Bash 3.2.
+preserved_paths=$'\n'
+if [[ -n "${TEMPLATE_PRESERVE_PATHS:-}" ]]; then
+  while IFS= read -r preserved_path || [[ -n "$preserved_path" ]]; do
+    preserved_path=${preserved_path%$'\r'}
+    [[ -n "$preserved_path" ]] || continue
+    if [[ "$preserved_path" == /* || "$preserved_path" == */ || "$preserved_path" == "." || "$preserved_path" == ".." \
+      || "/$preserved_path/" == *"/../"* || "/$preserved_path/" == *"/./"* ]]; then
+      fail "invalid TEMPLATE_PRESERVE_PATHS entry: $preserved_path"
+    fi
+    preserved_paths+="${preserved_path}"$'\n'
+  done <<< "$TEMPLATE_PRESERVE_PATHS"
+fi
+
 git diff --quiet --ignore-cr-at-eol --ignore-submodules=all -- \
   || fail "working tree has unstaged changes; commit or stash local changes before synchronizing"
 git diff --cached --quiet --ignore-cr-at-eol --ignore-submodules=all -- \
@@ -48,10 +62,44 @@ fi
 
 start_commit=$(git rev-parse HEAD)
 
+is_preserved_path() {
+  case "$preserved_paths" in
+    *$'\n'"$1"$'\n'*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+resolve_preserved_conflicts() {
+  local path
+  local found_conflict=false
+  local unresolved=false
+
+  [[ "$preserved_paths" != $'\n' ]] || return 1
+
+  while IFS= read -r path; do
+    [[ -n "$path" ]] || continue
+    found_conflict=true
+    if is_preserved_path "$path"; then
+      git checkout --ours -- ":(literal)$path"
+      git add -- ":(literal)$path"
+      echo "template-sync: preserved downstream version of $path"
+    else
+      unresolved=true
+      echo "template-sync: unresolved conflict in $path" >&2
+    fi
+  done < <(git diff --name-only --diff-filter=U)
+
+  [[ "$found_conflict" == true ]] || return 1
+  [[ "$unresolved" == false ]] || return 1
+  git commit --no-edit
+}
+
 # A merge can succeed without changing files when template commits were already applied by an
 # earlier squash merge. Dropping that merge prevents an empty synchronization Pull Request.
 merge_template() {
-  git merge --no-edit "$template_commit_ref"
+  if ! git merge --no-edit "$template_commit_ref"; then
+    resolve_preserved_conflicts || return 1
+  fi
   if [[ "$(git rev-parse "HEAD^{tree}")" == "$target_tree" ]]; then
     git reset --quiet --hard "$start_commit"
     echo "template-sync: template changes are already present; no content changes"

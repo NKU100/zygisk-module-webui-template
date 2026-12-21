@@ -20,6 +20,21 @@ TEMPLATE_SYNC_BRANCH: chore/template-sync
 
 Change these values when the template repository or its branch changes.
 
+## Preserving downstream-only files
+
+Some generated repositories replace files such as `README.md` with project-specific content that should not receive template updates. Set `TEMPLATE_PRESERVE_PATHS` in the downstream workflow environment to a newline-separated list of repository-relative file paths:
+
+```yaml
+env:
+  TEMPLATE_PRESERVE_PATHS: |
+    README.md
+    docs/local-only.md
+```
+
+When a merge conflicts on one of these files, the script keeps the current branch's version and stages it before committing the merge. Other template changes in the same run are still merged. Conflicts outside this list continue to stop the workflow for manual resolution. If the only template changes were to preserved files, the resulting tree is unchanged and the script drops the merge without creating a Pull Request. When `TEMPLATE_PRESERVE_PATHS` is unset or empty, conflict handling is unchanged.
+
+Use exact file paths only. Do not list files that should continue to receive template updates, because this setting intentionally keeps the downstream version on conflict. Set the same environment variable when running `scripts/template-sync.sh` locally.
+
 ## First synchronization
 
 Repositories created with **Use this template** do not need an immediate manual graft. The workflow compares the target repository's initial root tree with the template history. If it finds the matching template seed, it creates a temporary local replace ref and lets Git perform a normal three-way merge. The replace ref is removed after both successful and failed merges; a successful merge commit stores the real history relationship.

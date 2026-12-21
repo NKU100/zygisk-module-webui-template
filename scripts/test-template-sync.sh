@@ -34,6 +34,14 @@ assert_no_file() {
   [[ ! -e "$path" ]] || fail "did not expect file: $path"
 }
 
+assert_file_content() {
+  local path=$1
+  local expected=$2
+  local message=$3
+  assert_file "$path"
+  assert_equal "$expected" "$(cat "$path")" "$message"
+}
+
 init_repo() {
   local repo=$1
   git init -q -b master "$repo"
@@ -50,11 +58,13 @@ commit_all() {
 
 run_sync() {
   local repo=$1
+  local preserve_paths=${2:-}
   (
     cd "$repo"
     TEMPLATE_REPOSITORY="$TEMPLATE_REPOSITORY" \
       TEMPLATE_REF=master \
       TEMPLATE_REMOTE=template \
+      TEMPLATE_PRESERVE_PATHS="$preserve_paths" \
       bash "$SYNC_SCRIPT"
   )
 }
@@ -62,10 +72,13 @@ run_sync() {
 TEMPLATE_REPOSITORY="$TEST_ROOT/template"
 TARGET_REPOSITORY="$TEST_ROOT/target"
 CONFLICT_REPOSITORY="$TEST_ROOT/conflict"
+PRESERVE_REPOSITORY="$TEST_ROOT/preserve"
+MIXED_CONFLICT_REPOSITORY="$TEST_ROOT/mixed-conflict"
 MISSING_SEED_REPOSITORY="$TEST_ROOT/missing-seed"
 
 init_repo "$TEMPLATE_REPOSITORY"
 printf 'seed\n' > "$TEMPLATE_REPOSITORY/shared.txt"
+printf 'template readme\n' > "$TEMPLATE_REPOSITORY/README.md"
 printf 'remove me\n' > "$TEMPLATE_REPOSITORY/deleted.txt"
 printf 'rename me\n' > "$TEMPLATE_REPOSITORY/rename-old.txt"
 commit_all "$TEMPLATE_REPOSITORY" "template: create seed"
@@ -120,7 +133,7 @@ commit_all "$CONFLICT_REPOSITORY" "module: import template snapshot"
 printf 'target conflict\n' > "$CONFLICT_REPOSITORY/shared.txt"
 commit_all "$CONFLICT_REPOSITORY" "module: change shared file"
 
-if run_sync "$CONFLICT_REPOSITORY" > "$TEST_ROOT/conflict.log" 2>&1; then
+if run_sync "$CONFLICT_REPOSITORY" "README.md" > "$TEST_ROOT/conflict.log" 2>&1; then
   fail "expected synchronization conflict"
 fi
 git -C "$CONFLICT_REPOSITORY" status --short | grep -q '^UU shared.txt$' \
@@ -128,6 +141,51 @@ git -C "$CONFLICT_REPOSITORY" status --short | grep -q '^UU shared.txt$' \
 grep -q '^<<<<<<< ' "$CONFLICT_REPOSITORY/shared.txt" \
   || fail "expected conflict markers in shared.txt"
 assert_equal "" "$(git -C "$CONFLICT_REPOSITORY" replace -l)" "replace refs after conflict"
+
+mkdir "$PRESERVE_REPOSITORY"
+git -C "$TEMPLATE_REPOSITORY" archive "$TEMPLATE_SEED" | tar -x -C "$PRESERVE_REPOSITORY"
+init_repo "$PRESERVE_REPOSITORY"
+commit_all "$PRESERVE_REPOSITORY" "module: import template snapshot"
+printf 'module readme\n' > "$PRESERVE_REPOSITORY/README.md"
+commit_all "$PRESERVE_REPOSITORY" "module: customize readme"
+
+printf 'template readme update\n' > "$TEMPLATE_REPOSITORY/README.md"
+printf 'template after readme\n' > "$TEMPLATE_REPOSITORY/template-after-readme.txt"
+commit_all "$TEMPLATE_REPOSITORY" "template: update readme and add file"
+TEMPLATE_HEAD=$(git -C "$TEMPLATE_REPOSITORY" rev-parse HEAD)
+
+run_sync "$PRESERVE_REPOSITORY" "README.md"
+assert_equal "$TEMPLATE_HEAD" "$(git -C "$PRESERVE_REPOSITORY" merge-base HEAD template/master)" "preserved-path merge base"
+assert_file_content "$PRESERVE_REPOSITORY/README.md" "module readme" "preserved readme content"
+assert_file "$PRESERVE_REPOSITORY/template-after-readme.txt"
+assert_equal "" "$(git -C "$PRESERVE_REPOSITORY" diff --name-only --diff-filter=U)" "preserved readme unresolved"
+assert_equal "" "$(git -C "$PRESERVE_REPOSITORY" replace -l)" "replace refs after preserved merge"
+
+PRESERVE_HEAD_BEFORE_README_ONLY=$(git -C "$PRESERVE_REPOSITORY" rev-parse HEAD)
+printf 'template readme only\n' > "$TEMPLATE_REPOSITORY/README.md"
+commit_all "$TEMPLATE_REPOSITORY" "template: update readme only"
+run_sync "$PRESERVE_REPOSITORY" "README.md"
+assert_equal "$PRESERVE_HEAD_BEFORE_README_ONLY" "$(git -C "$PRESERVE_REPOSITORY" rev-parse HEAD)" "preserved-only no-change synchronization"
+assert_file_content "$PRESERVE_REPOSITORY/README.md" "module readme" "preserved readme after no-change sync"
+
+mkdir "$MIXED_CONFLICT_REPOSITORY"
+git -C "$TEMPLATE_REPOSITORY" archive "$TEMPLATE_SEED" | tar -x -C "$MIXED_CONFLICT_REPOSITORY"
+init_repo "$MIXED_CONFLICT_REPOSITORY"
+commit_all "$MIXED_CONFLICT_REPOSITORY" "module: import template snapshot"
+printf 'module readme\n' > "$MIXED_CONFLICT_REPOSITORY/README.md"
+printf 'module conflict\n' > "$MIXED_CONFLICT_REPOSITORY/shared.txt"
+commit_all "$MIXED_CONFLICT_REPOSITORY" "module: customize readme and shared file"
+MIXED_CONFLICT_HEAD=$(git -C "$MIXED_CONFLICT_REPOSITORY" rev-parse HEAD)
+
+if run_sync "$MIXED_CONFLICT_REPOSITORY" "README.md" > "$TEST_ROOT/mixed-conflict.log" 2>&1; then
+  fail "expected non-preserved conflict in mixed merge"
+fi
+assert_equal "$MIXED_CONFLICT_HEAD" "$(git -C "$MIXED_CONFLICT_REPOSITORY" rev-parse HEAD)" "mixed conflict keeps HEAD"
+assert_equal "shared.txt" "$(git -C "$MIXED_CONFLICT_REPOSITORY" diff --name-only --diff-filter=U)" "mixed conflict keeps non-preserved file"
+assert_file_content "$MIXED_CONFLICT_REPOSITORY/README.md" "module readme" "mixed conflict preserves readme"
+grep -q '^<<<<<<< ' "$MIXED_CONFLICT_REPOSITORY/shared.txt" \
+  || fail "expected conflict markers in mixed shared.txt"
+assert_equal "" "$(git -C "$MIXED_CONFLICT_REPOSITORY" replace -l)" "replace refs after mixed conflict"
 
 init_repo "$MISSING_SEED_REPOSITORY"
 printf 'unrelated\n' > "$MISSING_SEED_REPOSITORY/unrelated.txt"
