@@ -27,6 +27,7 @@ import io.github.nku100.webui.platform.PlatformKind
 import io.github.nku100.webui.platform.navigationBarBottomPadding
 import io.github.nku100.webui.platform.platformKind
 import io.github.nku100.webui.ui.component.SearchPanelState
+import io.github.nku100.webui.ui.component.GlassMenuHost
 import io.github.nku100.webui.ui.component.LocalOverlayBackState
 import io.github.nku100.webui.ui.component.OverlayBackState
 import io.github.nku100.webui.ui.navigation.LocalNavigator
@@ -138,19 +139,21 @@ fun App(viewModel: AppViewModel) {
                 },
                 entryProvider = entryProvider {
                     entry<Route.Main> {
-                        AppShell(
-                            moduleState = moduleState,
-                            appsState = appsState,
-                            logsState = logsState,
-                            moduleController = container.moduleController,
-                            appsController = container.appsController,
-                            logsController = container.logsController,
-                            pagerState = pagerState,
-                            mainPagerState = mainPagerState,
-                            appsSearchPanel = appsSearchPanel,
-                            logsSearchPanel = logsSearchPanel,
-                            shellBackState = shellBackState,
-                        )
+                        GlassMenuHost {
+                            AppShell(
+                                moduleState = moduleState,
+                                appsState = appsState,
+                                logsState = logsState,
+                                moduleController = container.moduleController,
+                                appsController = container.appsController,
+                                logsController = container.logsController,
+                                pagerState = pagerState,
+                                mainPagerState = mainPagerState,
+                                appsSearchPanel = appsSearchPanel,
+                                logsSearchPanel = logsSearchPanel,
+                                shellBackState = shellBackState,
+                            )
+                        }
                     }
                     entry<Route.About> {
                         AboutPage(
@@ -184,35 +187,37 @@ fun App(viewModel: AppViewModel) {
                         val packageInfo = appsState.packages
                             .firstOrNull { it.packageName == key.packageName }
                             ?: return@entry
-                        AppProfilePage(
-                            state = AppProfileUiState(
-                                packageInfo = packageInfo,
-                                settings = container.moduleController.packageSettings(key.packageName),
-                                isTargeted = moduleState.config.targetPackages.contains(key.packageName),
-                            ),
-                            actions = AppProfileActions(
-                                onBack = { navigator.pop() },
-                                onSaveSettings = { settings ->
-                                    container.moduleController.savePackageSettings(
-                                        key.packageName,
-                                        settings,
-                                    )
-                                },
-                                onToggleTarget = { enabled ->
-                                    container.moduleController.toggleTargetPackage(
-                                        key.packageName,
-                                        enabled,
-                                    )
-                                },
-                                onLaunchApp = { container.packageActions.launch(key.packageName) },
-                                onForceStopApp = {
-                                    container.packageActions.forceStop(key.packageName)
-                                },
-                                onRestartApp = { container.packageActions.restart(key.packageName) },
-                            ),
-                            bottomPadding = navigationBarBottomPadding(),
-                            enableBlur = config.enableBlur,
-                        )
+                        GlassMenuHost {
+                            AppProfilePage(
+                                state = AppProfileUiState(
+                                    packageInfo = packageInfo,
+                                    settings = container.moduleController.packageSettings(key.packageName),
+                                    isTargeted = moduleState.config.targetPackages.contains(key.packageName),
+                                ),
+                                actions = AppProfileActions(
+                                    onBack = { navigator.pop() },
+                                    onSaveSettings = { settings ->
+                                        container.moduleController.savePackageSettings(
+                                            key.packageName,
+                                            settings,
+                                        )
+                                    },
+                                    onToggleTarget = { enabled ->
+                                        container.moduleController.toggleTargetPackage(
+                                            key.packageName,
+                                            enabled,
+                                        )
+                                    },
+                                    onLaunchApp = { container.packageActions.launch(key.packageName) },
+                                    onForceStopApp = {
+                                        container.packageActions.forceStop(key.packageName)
+                                    },
+                                    onRestartApp = { container.packageActions.restart(key.packageName) },
+                                ),
+                                bottomPadding = navigationBarBottomPadding(),
+                                enableBlur = config.enableBlur,
+                            )
+                        }
                     }
                 },
             )

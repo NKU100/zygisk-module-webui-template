@@ -5,8 +5,8 @@ package io.github.nku100.webui.ui.component.liquid
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.LayoutDirection
 import top.yukonga.miuix.kmp.blur.BackdropEffectScope
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 fun BackdropEffectScope.lens(
     refractionHeight: Float,
@@ -30,7 +30,7 @@ fun BackdropEffectScope.lens(
     }
     val key = if (dispersionEnabled) "LiquidGlassLensDispersion" else "LiquidGlassLens"
 
-    val scale = downscaleFactor.coerceAtLeast(1).toFloat()
+    val scale = downscaleFactor.coerceAtLeast(1f)
     val scaledRadii = FloatArray(radii.size) { radii[it] / scale }
 
     runtimeShaderEffect(

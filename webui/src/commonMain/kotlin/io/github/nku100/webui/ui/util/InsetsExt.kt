@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.platform.statusBarTopPadding
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
 /**
  * Returns the status bar top padding that should be applied manually to the TopAppBar.
@@ -29,31 +28,10 @@ fun wasmStatusBarPadding(): Dp =
 val topBarDefaultWindowInsetsPadding: Boolean get() = isAndroidPlatform
 
 /**
- * Modifier for TopAppBar: applies optional Miuix blur and wasmJs status bar padding.
+ * Applies wasmJs status bar top padding to glass top bar content.
  *
- * Replaces the repeated pattern across pages:
- * ```
- * modifier = Modifier.topBarModifier(blurBackdrop)
- *     .padding(top = statusBarPadding),
- * ```
- *
- * Used by pages where TopAppBar is directly in the topBar slot (HomePage, SettingsPage, AppProfilePage, AboutPage).
- */
-@Composable
-fun Modifier.topBarModifier(
-    blurBackdrop: LayerBackdrop?,
-): Modifier {
-    val statusBarPadding = wasmStatusBarPadding()
-    return this
-        .then(blurBackdrop?.let { Modifier.defaultBlurEffect(it) } ?: Modifier)
-        .padding(top = statusBarPadding)
-}
-
-/**
- * Modifier that only applies wasmJs status bar top padding (no blur effect).
- *
- * Used by pages where TopAppBar is wrapped in [SearchTopBarAnim] (AppsPage, LogsPage),
- * since blur is handled by SearchTopBarAnim itself.
+ * Android receives system bar insets through WindowInsets, while wasmJs reads KernelSU's
+ * safe-area CSS variable and passes it through this modifier.
  */
 @Composable
 fun Modifier.topBarInsetsPadding(): Modifier {

@@ -7,17 +7,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,16 +19,25 @@ import io.github.nku100.webui.ModuleInfo
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.platform.openUrl
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
-import io.github.nku100.webui.ui.util.topBarModifier
+import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -50,17 +53,20 @@ fun AboutPage(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.topBarModifier(blurBackdrop),
-                color = if (enableBlur) Color.Transparent else colorScheme.surface,
+            GlassTopAppBar(
                 title = stringResource(Res.string.about),
+                contentModifier = Modifier.topBarInsetsPadding(),
+                backdrop = blurBackdrop,
+                bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                progressiveBlur = enableBlur,
                 scrollBehavior = scrollBehavior,
                 defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                 navigationIcon = {
-                    top.yukonga.miuix.kmp.basic.IconButton(onClick = onBack) {
+                    GlassIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
                             contentDescription = stringResource(Res.string.back),
+                            modifier = Modifier.size(28.dp),
                             tint = colorScheme.onBackground
                         )
                     }
@@ -90,7 +96,7 @@ fun AboutPage(
                         summary = ModuleInfo.MODULE_ID,
                         startAction = {
                             Icon(
-                                Icons.Rounded.Info,
+                                MiuixIcons.Symbol.Info.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.module_id),
                                 tint = colorScheme.onBackground
@@ -112,7 +118,7 @@ fun AboutPage(
                         summary = moduleAuthor,
                         startAction = {
                             Icon(
-                                Icons.Rounded.Person,
+                                MiuixIcons.Symbol.Profile.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.author),
                                 tint = colorScheme.onBackground
@@ -134,7 +140,7 @@ fun AboutPage(
                         summary = ModuleInfo.MODULE_REPO.removePrefix("https://"),
                         startAction = {
                             Icon(
-                                Icons.Rounded.Code,
+                                MiuixIcons.Symbol.Link.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.source_code),
                                 tint = colorScheme.onBackground
@@ -157,7 +163,7 @@ fun AboutPage(
                         summary = stringResource(Res.string.license_value),
                         startAction = {
                             Icon(
-                                Icons.Rounded.Policy,
+                                MiuixIcons.Symbol.Document.toImageVector(),
                                 modifier = Modifier.padding(end = 6.dp),
                                 contentDescription = stringResource(Res.string.license),
                                 tint = colorScheme.onBackground

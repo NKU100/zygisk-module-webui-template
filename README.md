@@ -173,8 +173,8 @@ Browser preview is not a supported verification path. Embedded WebUI must be che
 | UI framework   | Compose Multiplatform 1.13.0                                     |
 | Language       | Kotlin 2.5.0                                                     |
 | Web target     | Kotlin/Wasm                                                      |
-| UI library     | Miuix 0.9.4                                                      |
-| Glass effects  | Miuix Blur 0.9.4                                                 |
+| UI library     | Miuix 0.9.5-rc06                                                 |
+| Glass effects  | Miuix Glass 0.9.5-rc06                                           |
 | Architecture   | Controllers + StateFlow + Navigation 3, lifecycle 2.11.0         |
 | Serialization  | kotlinx.serialization 1.13.0                                     |
 | Build system   | Gradle 9.9.4, AGP 9.4.1                                          |

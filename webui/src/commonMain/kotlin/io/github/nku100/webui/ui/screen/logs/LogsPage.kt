@@ -20,15 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -63,36 +60,38 @@ import io.github.nku100.webui.generated.resources.refreshing
 import io.github.nku100.webui.generated.resources.release_to_refresh
 import io.github.nku100.webui.generated.resources.search_logs
 import io.github.nku100.webui.generated.resources.tab_logs
+import io.github.nku100.webui.ui.component.GlassMenuButton
 import io.github.nku100.webui.ui.component.SearchAnchor
-import io.github.nku100.webui.ui.component.OverlayBackHandler
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.StatusTag
+import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
+import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.ListPopupDefaults
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -107,10 +106,11 @@ fun LogsPage(
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
-    val dynamicTopPadding = remember(scrollBehavior) {
-        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
-    }
+    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
+    val searchContentScrolled by remember(scrollBehavior) {
+        derivedStateOf { scrollBehavior.state.visualContentOffset < -1f }
+    }
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val shouldAutoScrollToLatest by remember {
@@ -125,7 +125,6 @@ fun LogsPage(
         }
     }
 
-    val showFilterPopup = remember { mutableStateOf(false) }
     val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
     val newestFirstLines = remember(state.visibleLines) { state.visibleLines.asReversed() }
     LaunchedEffect(state.visibleLines) {
@@ -141,68 +140,48 @@ fun LogsPage(
 
     Scaffold(
         topBar = {
-            SearchTopBarAnim(
-                visible = searchPanelCollapsed,
-                modifier = Modifier.topBarInsetsPadding(),
-                blurBackdrop = blurBackdrop,
-            ) {
-                TopAppBar(
-                    color = if (enableBlur) Color.Transparent else colorScheme.surface,
+            SearchTopBarAnim(visible = searchPanelCollapsed) {
+                GlassTopAppBar(
                     title = stringResource(Res.string.tab_logs),
+                    contentModifier = Modifier.topBarInsetsPadding(),
+                    backdrop = blurBackdrop,
+                    bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
+                    progressiveBlur = enableBlur,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                     actions = {
-                        OverlayBackHandler(enabled = showFilterPopup.value) {
-                            showFilterPopup.value = false
-                        }
-                        OverlayListPopup(
-                            show = showFilterPopup.value,
-                            popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
-                            alignment = PopupPositionProvider.Align.TopEnd,
-                            onDismissRequest = { showFilterPopup.value = false },
-                            content = {
-                                ListPopupColumn {
-                                    levelLabels.forEachIndexed { index, label ->
-                                        DropdownImpl(
-                                            text = label,
-                                            optionSize = levelLabels.size,
-                                            isSelected = levelOptions[index] == state.selectedLevel,
-                                            index = index,
-                                            onSelectedIndexChange = {
-                                                actions.onSelectLevel(levelOptions[it])
-                                                showFilterPopup.value = false
-                                            },
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                        IconButton(
-                            modifier = Modifier.padding(end = 4.dp),
-                            onClick = { showFilterPopup.value = true },
-                            holdDownState = showFilterPopup.value,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Filter,
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassMenuButton(
+                                icon = MiuixIcons.Symbol.Filter.toImageVector(),
+                                contentDescription = stringResource(Res.string.filter),
+                                backdrop = blurBackdrop,
                                 tint = if (state.selectedLevel != null) {
                                     colorScheme.primary
                                 } else {
                                     colorScheme.onSurface
                                 },
-                                contentDescription = stringResource(Res.string.filter),
-                            )
-                        }
-                        IconButton(
-                            modifier = Modifier.padding(end = 16.dp),
-                            onClick = actions.onClear,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Delete,
-                                tint = colorScheme.onSurface,
-                                contentDescription = stringResource(Res.string.clear_logs),
-                            )
+                            ) { dismiss ->
+                                levelLabels.forEachIndexed { index, label ->
+                                    GlassPopupItem(
+                                        text = label,
+                                        selected = levelOptions[index] == state.selectedLevel,
+                                        onClick = {
+                                            dismiss()
+                                            actions.onSelectLevel(levelOptions[index])
+                                        },
+                                    )
+                                }
+                            }
+                            GlassIconButton(onClick = actions.onClear) {
+                                Icon(
+                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                                    modifier = Modifier.size(28.dp),
+                                    tint = colorScheme.onSurface,
+                                    contentDescription = stringResource(Res.string.clear_logs),
+                                )
+                            }
                         }
                     },
-                    scrollBehavior = scrollBehavior,
-                    defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                 )
             }
         },
@@ -215,6 +194,7 @@ fun LogsPage(
             state = searchPanel,
             label = stringResource(Res.string.search_logs),
             isActive = isActive,
+            isContentScrolled = searchContentScrolled,
             topPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
@@ -344,9 +324,7 @@ fun LogsSearchOverlay(
     scrollBehavior: ScrollBehavior,
     isActive: Boolean = true,
 ) {
-    val dynamicTopPadding = remember(scrollBehavior) {
-        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
-    }
+    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
     val newestFirstLines = remember(state.visibleLines) { state.visibleLines.asReversed() }
     LaunchedEffect(state.visibleLines) {
@@ -450,9 +428,9 @@ private fun LogLineItem(line: LogLine, isExpanded: Boolean, onClick: () -> Unit)
                 if (showExpandIcon) {
                     Icon(
                         imageVector = if (isExpanded) {
-                            Icons.Rounded.ExpandLess
+                            MiuixIcons.Symbol.ExpandLess.toImageVector()
                         } else {
-                            Icons.Rounded.ExpandMore
+                            MiuixIcons.Symbol.ExpandMore1.toImageVector()
                         },
                         tint = colorScheme.onSurfaceVariantSummary,
                         contentDescription = stringResource(
@@ -519,7 +497,7 @@ private fun LogMessageCard(message: String) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Article,
+                imageVector = MiuixIcons.Symbol.Log1.toImageVector(),
                 contentDescription = null,
                 tint = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(bottom = 8.dp),
