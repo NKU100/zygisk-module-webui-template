@@ -104,23 +104,23 @@ private external fun getStdout(result: JsAny): String
 private external fun getStderr(result: JsAny): String
 
 @JsFun("""(url) => {
-    if (typeof window.ksu !== 'undefined' && window.ksu.exec) {
-        if (window.ksu.toast) window.ksu.toast('Redirecting to ' + url);
-        setTimeout(function() {
-            var cb = '__open_url_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-            window[cb] = function(errno, stdout, stderr) {
-                delete window[cb];
-                if (errno !== 0) window.open(url, '_blank');
-            };
-            try {
-                var escaped = url.replace(/'/g, "'\\\\''");
-                window.ksu.exec("am start -a android.intent.action.VIEW -d '" + escaped + "'", '{}', cb);
+    window.ksu.toast('Redirecting to ' + url);
+    setTimeout(function() {
+        var cb = '__open_url_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        window[cb] = function(errno, stdout, stderr) {
+            delete window[cb];
+            if (errno !== 0) {
+                window.ksu.toast('Failed to open URL: ' + (stderr || ('errno=' + errno)));
             }
-            catch(e) { delete window[cb]; window.open(url, '_blank'); }
-        }, 100);
-    } else {
-        window.open(url, '_blank');
-    }
+        };
+        try {
+            var escaped = url.replace(/'/g, "'\\\\''");
+            window.ksu.exec("am start -a android.intent.action.VIEW -d '" + escaped + "'", '{}', cb);
+        } catch (e) {
+            delete window[cb];
+            window.ksu.toast('Failed to open URL: ' + e);
+        }
+    }, 100);
 }""")
 private external fun openUrlJs(url: String)
 
