@@ -5,73 +5,31 @@ A Zygisk module template with **Compose Multiplatform** WebUI, based on [zygisk-
 ## Features
 
 - **Zygisk C++ module** built with CMake and the Android NDK's static libc++
-- **Compose Multiplatform WebUI** — single codebase, dual platform:
+- **Compose Multiplatform WebUI** — single codebase, two targets:
   - **Web (Wasm)**: Renders in KernelSU manager's WebView via `webroot/`
   - **Android APK**: Standalone config app for Magisk users (no WebUI support)
 - **Miuix UI framework** — KernelSU-style UI on both platforms, closely aligned with [KernelSU manager](https://github.com/tiann/KernelSU)
-  - FloatingBottomBar with Miuix Blur, lens/vibrancy effects, and AGSL/SkSL shader highlights
-  - Shared: DampedDragAnimation (spring physics, velocity deformation), InteractiveHighlight
-  - SuperSearchBar, SearchStatus state machine, StatusTag — ported from KernelSU
-- **KernelSU API abstraction** via `expect/actual` pattern (`PlatformBridge`)
-  - Uses the KernelSU host bridge for shell commands, toasts, module metadata, app labels, and WebUI window controls
+  - Floating bottom bar with blur and shader effects, search, and animated navigation
+- **KernelSU API abstraction** via `expect/actual`
+  - Uses the KernelSU host bridge for shell commands, toasts, module metadata, app labels, and window controls
   - Browser mock data for development preview
   - **[KsuWebUIStandalone](https://github.com/NKU100/KsuWebUIStandalone)** can host the same WebUI on Magisk
-- **ViewModel architecture** (Compose Multiplatform lifecycle 2.11.0)
-  - `MainViewModel` with `viewModelScope`, `StateFlow<MainUiState>`, auto-managed search debounce
-  - `MainPagerState` — cross-tab navigation with `isNavigating` guard (ported from KernelSU)
-  - `LocalMainPagerState` CompositionLocal for child pages to trigger tab navigation
-  - `rememberContentReady` — deferred pager rendering during enter animation
-- **Apps page** fully aligned with KernelSU SuperUserMiuix
-  - System app filter toggle, SuperSearchBar with full expand/collapse animation
-  - Pull-to-refresh, IME-aware bottom padding, `contentWindowInsets` display cutout support
-  - App icons via `AppIconImage` (expect/actual): Android uses `AppIconLoader` + `AppIconCache` (LRU, Semaphore, Hardware Bitmap); wasmJs fetches `ksu://icon/<pkg>` and decodes via Skia; falls back to `LetterIcon` when unavailable
-- **App Profile page** — per-app settings with targeted toggle, log level, note, and app management actions (launch / force stop / restart)
+- **ViewModel and StateFlow architecture** for navigation, search, and configuration state
+- **Apps and App Profile pages** with target selection, system app filtering, app icons, per-app settings, and app management actions (launch / force stop / restart)
+- **Logs page** for viewing and filtering module logs
 - **JSON-based configuration** with kotlinx.serialization
-- **Bundled CJK font** — NotoSansSC WOFF2 subset (~969 KB, GB2312 coverage) loaded via Compose Resources; no runtime symlink or system font dependency
+- **Bundled CJK font** loaded via Compose Resources; no runtime system font dependency
 - Supports **Magisk** and **KernelSU**
 - GitHub Actions CI/CD with auto-release
 
 ## Project Structure
 
-```
-├── module/                          # Zygisk native module
-│   ├── src/main/cpp/                # C++ source (Zygisk API v4)
-│   └── template/                    # Magisk module template files
-├── webui/                           # Compose Multiplatform UI
-│   └── src/
-│       ├── commonMain/              # Shared UI, data, platform expect declarations
-│       │   ├── composeResources/
-│       │   │   └── font/           # CJK font (NotoSansSC WOFF2 GB2312 subset)
-│       │   ├── data/               # ModuleConfig, ConfigRepository
-│       │   ├── platform/           # expect PlatformBridge, PlatformBackHandler, BrowserHistorySync
-│       │   └── ui/
-│       │       ├── animation/      # DampedDragAnimation, InteractiveHighlight
-│       │       ├── component/      # FloatingBottomBar, SuperSearchBar, SearchStatus, StatusTag
-│       │       ├── modifier/       # DragGestureInspector
-│       │       ├── screen/         # MainViewModel, MainPagerState, all page composables
-│       │       │   ├── home/       # HomePage
-│       │       │   ├── apps/       # AppsPage, AppProfilePage
-│       │       │   ├── logs/       # LogsPage (real-time log viewer with filtering)
-│       │       │   └── settings/   # SettingsPage, AboutPage
-│       │       ├── theme/          # AppTheme, ThemeMode, isSystemDarkTheme
-│       │       └── util/           # DeferredContent, BlurExt (defaultBlurEffect, rememberDefaultBlurBackdrop), InsetsExt
-│       ├── androidMain/            # Android target
-│       │   ├── platform/           # PlatformBridge.android, PlatformBackHandler, BrowserHistorySync (no-op)
-│       │   └── ui/
-│       │       ├── animation/      # InteractiveHighlight (AGSL)
-│       │       ├── component/      # AppIconImage.android (AppIconLoader + AppIconCache)
-│       │       ├── util/           # AppIconCache (LRU, Semaphore, Hardware Bitmap)
-│       │       └── theme/          # System theme and Android system bar appearance
-│       ├── wasmJsMain/             # Web (Wasm) target
-│       │   ├── platform/           # KernelSU JS bridge and WebView back navigation
-│       │   └── ui/
-│       │       ├── component/      # AppIconImage.wasmJs (ksu://icon/ + Skia decode)
-│       │       └── animation/      # InteractiveHighlight (SkSL)
-│       └── commonTest/             # Shared tests, runnable on the Android host JVM
-├── webui-app/                       # Standalone Android APK hosting :webui
-├── module.gradle.kts                # Module metadata (id, name, author)
-└── build.gradle.kts                 # Global build config
-```
+- `module/` — Zygisk native module source and Magisk/KernelSU packaging files
+- `webui/` — shared Compose Multiplatform UI library targeting Android and Wasm, plus shared tests
+- `webui-app/` — standalone Android APK hosting `:webui`
+- `docs/` — template synchronization and host compatibility documentation
+- `module.gradle.kts` — module metadata
+- `build.gradle.kts` — global build configuration
 
 ## Usage
 
@@ -184,18 +142,16 @@ The native module is built for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and
 
 ## Tech Stack
 
-| Component      | Technology                                                             |
-|----------------|------------------------------------------------------------------------|
-| Native module  | C++20, CMake, NDK r29, Zygisk API v4                                  |
-| UI framework   | Compose Multiplatform 1.13.0                                           |
-| Language       | Kotlin 2.5.0                                                           |
-| Web target     | Kotlin/Wasm                                                            |
-| UI library     | Miuix 0.9.4                                                            |
-| Glass effects  | Miuix Blur 0.9.4                                                        |
-| Shapes         | Compose `CircleShape` and `RoundedCornerShape`                       |
-| Architecture   | ViewModel (lifecycle-viewmodel 2.11.0) + StateFlow + Navigation 3       |
-| Serialization  | kotlinx.serialization (JSON)                                           |
-| Build system   | Gradle 9.9.4, AGP 9.4.1                                                 |
+| Component      | Technology                                      |
+|----------------|-------------------------------------------------|
+| Native module  | C++20, CMake, Android NDK                       |
+| UI framework   | Compose Multiplatform                           |
+| Language       | Kotlin                                          |
+| Web target     | Kotlin/Wasm                                     |
+| UI library     | Miuix and Miuix Blur                            |
+| Architecture   | ViewModel + StateFlow + Navigation 3            |
+| Serialization  | kotlinx.serialization JSON                      |
+| Build system   | Gradle and Android Gradle Plugin                |
 
 ## See also
 
