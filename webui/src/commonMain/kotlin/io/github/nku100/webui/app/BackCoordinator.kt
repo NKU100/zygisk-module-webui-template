@@ -24,3 +24,8 @@ fun resolveBack(snapshot: BackSnapshot): BackAction = when {
 }
 
 fun canHandleBack(snapshot: BackSnapshot): Boolean = resolveBack(snapshot) != BackAction.Exit
+
+fun pendingBackDepth(snapshot: BackSnapshot): Int =
+    (snapshot.routeDepth - 1).coerceAtLeast(0) +
+        (if (snapshot.searchOpen) 1 else 0) +
+        (if (snapshot.selectedTab != 0) 1 else 0)

@@ -20,6 +20,7 @@ import io.github.nku100.webui.app.AppViewModel
 import io.github.nku100.webui.app.BackAction
 import io.github.nku100.webui.app.BackSnapshot
 import io.github.nku100.webui.app.canHandleBack
+import io.github.nku100.webui.app.pendingBackDepth
 import io.github.nku100.webui.app.resolveBack
 import io.github.nku100.webui.platform.PlatformBackDispatcher
 import io.github.nku100.webui.platform.PlatformKind
@@ -90,8 +91,10 @@ fun App() {
                 (backSnapshot.searchOpen || backSnapshot.selectedTab != BottomTab.HOME.ordinal)
         PlatformKind.KERNELSU_WEBVIEW -> canHandleBack(backSnapshot)
     }
+    val backDepth = pendingBackDepth(backSnapshot)
     PlatformBackDispatcher(
         enabled = dispatcherEnabled,
+        backDepth = backDepth,
         onBack = { performBack() },
     )
 

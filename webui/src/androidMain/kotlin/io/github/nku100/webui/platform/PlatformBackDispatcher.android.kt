@@ -6,7 +6,11 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 
 @Composable
-actual fun PlatformBackDispatcher(enabled: Boolean, onBack: () -> Unit) {
+actual fun PlatformBackDispatcher(
+    enabled: Boolean,
+    @Suppress("UNUSED_PARAMETER") backDepth: Int,
+    onBack: () -> Unit,
+) {
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = enabled,

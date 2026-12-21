@@ -37,4 +37,14 @@ class BackCoordinatorTest {
         assertTrue(canHandleBack(BackSnapshot(1, 2, false)))
         assertFalse(canHandleBack(BackSnapshot(1, 0, false)))
     }
+
+    @Test
+    fun pendingBackDepthCountsRoutesSearchAndNonHomeTabs() {
+        assertEquals(0, pendingBackDepth(BackSnapshot(1, 0, false)))
+        assertEquals(1, pendingBackDepth(BackSnapshot(1, 2, false)))
+        assertEquals(2, pendingBackDepth(BackSnapshot(1, 2, true)))
+        assertEquals(2, pendingBackDepth(BackSnapshot(2, 2, false)))
+        assertEquals(3, pendingBackDepth(BackSnapshot(2, 2, true)))
+        assertEquals(2, pendingBackDepth(BackSnapshot(2, 3, false)))
+    }
 }
