@@ -14,6 +14,8 @@ import io.github.nku100.webui.ui.theme.normalizePageScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,42 +58,39 @@ class ModuleController(
                 _state.update { it.copy(isLoading = true, loadError = null) }
                 val errors = mutableListOf<String>()
 
-                val environment = try {
-                    rootEnvironment()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    errors += "Failed to inspect root environment: ${error.message ?: "unknown error"}"
-                    RootEnvironment()
+                val (environmentResult, configResult, metadataResult) = coroutineScope {
+                    val environment = async(start = CoroutineStart.UNDISPATCHED) {
+                        loadPart { rootEnvironment() }
+                    }
+                    val config = async(start = CoroutineStart.UNDISPATCHED) {
+                        loadPart { configRepository.load() }
+                    }
+                    val metadata = async(start = CoroutineStart.UNDISPATCHED) {
+                        loadPart { moduleRepository.read() }
+                    }
+                    Triple(environment.await(), config.await(), metadata.await())
                 }
 
-                val config = try {
-                    configRepository.load()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    errors += "Failed to load config: ${error.message ?: "unknown error"}"
-                    null
+                environmentResult.error?.let {
+                    errors += "Failed to inspect root environment: $it"
                 }
-
-                val metadata = try {
-                    moduleRepository.read()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    errors += "Failed to read module metadata: ${error.message ?: "unknown error"}"
-                    null
+                configResult.error?.let {
+                    errors += "Failed to load config: $it"
+                }
+                metadataResult.error?.let {
+                    errors += "Failed to read module metadata: $it"
                 }
 
                 _state.update { current ->
-                    val nextConfig = config ?: current.config
-                    val nextMetadata = metadata ?: current.moduleMetadata
+                    val nextConfig = configResult.value ?: current.config
+                    val nextMetadata = metadataResult.value ?: current.moduleMetadata
                     current.copy(
                         config = nextConfig,
                         themeMode = resolveThemeMode(nextConfig),
-                        updateChannel = metadata?.updateChannel ?: current.updateChannel,
-                        updateChannelVisible = metadata?.updateChannelVisible ?: current.updateChannelVisible,
-                        rootEnvironment = environment,
+                        updateChannel = metadataResult.value?.updateChannel ?: current.updateChannel,
+                        updateChannelVisible = metadataResult.value?.updateChannelVisible
+                            ?: current.updateChannelVisible,
+                        rootEnvironment = environmentResult.value ?: RootEnvironment(),
                         moduleMetadata = nextMetadata,
                         isLoading = false,
                         hasLoaded = true,
@@ -218,6 +217,20 @@ class ModuleController(
         scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
     }
 }
+
+private data class LoadPartResult<T>(
+    val value: T? = null,
+    val error: String? = null,
+)
+
+private suspend fun <T> loadPart(block: suspend () -> T): LoadPartResult<T> =
+    try {
+        LoadPartResult(value = block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        LoadPartResult(error = error.message ?: "unknown error")
+    }
 
 internal fun resolveThemeMode(config: ModuleConfig): ThemeMode =
     ThemeMode.entries.find { it.name == config.themeMode } ?: ThemeMode.FOLLOW_SYSTEM

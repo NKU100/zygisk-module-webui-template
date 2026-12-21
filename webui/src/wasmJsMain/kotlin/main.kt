@@ -7,29 +7,94 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.window.ComposeViewport
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.nku100.webui.app.AppViewModel
 import io.github.nku100.webui.platform.HostSupport
 import io.github.nku100.webui.platform.preparePlatformHost
 import io.github.nku100.webui.ui.App
 import io.github.nku100.webui.ui.UnsupportedHostScreen
+import kotlin.wasm.ExperimentalWasmInterop
+import kotlin.wasm.unsafe.UnsafeWasmMemoryApi
+import kotlin.wasm.unsafe.WebAssembly
+import kotlin.wasm.unsafe.wasmMemory
+import kotlin.wasm.unsafe.withScopedMemoryAllocator
 import kotlinx.browser.document
-import org.jetbrains.compose.resources.ExperimentalResourceApi
-import io.github.nku100.webui.generated.resources.Res
+import kotlinx.coroutines.await
+import kotlin.js.Promise
 
 /**
  * CJK font bundled via Compose Resources (composeResources/font/).
  * We read the raw bytes and register via Font(identity, bytes) so that
  * Skia/CanvasKit picks it up as a fallback for CJK glyphs.
  */
-private const val CJK_FONT_RES_PATH = "font/noto_sans_sc_regular.woff2"
+// Compose Resources' web URI does not resolve correctly in KernelSU's WebView asset loader.
+private const val CJK_FONT_RES_PATH =
+    "composeResources/io.github.nku100.webui.generated.resources/font/noto_sans_sc_regular.woff2"
 
-@OptIn(ExperimentalResourceApi::class)
+@JsFun("""(url) => fetch(url)
+    .then((response) => response.ok ? response.arrayBuffer() : new ArrayBuffer(0))
+    .catch(() => new ArrayBuffer(0))""")
+private external fun fetchCjkFont(url: String): Promise<JsAny>
+
+@JsFun("(buffer) => buffer.byteLength")
+private external fun arrayBufferByteLength(buffer: JsAny): Int
+
+@JsFun("""(buffer, memory, pointer) => {
+    const source = new Uint8Array(buffer);
+    new Uint8Array(memory.buffer).set(source, pointer);
+}""")
+private external fun copyArrayBufferToWasmMemory(
+    buffer: JsAny,
+    memory: WebAssembly.Memory,
+    pointer: Int,
+)
+
+@OptIn(UnsafeWasmMemoryApi::class, ExperimentalWasmInterop::class)
+private fun arrayBufferToByteArray(buffer: JsAny): ByteArray {
+    // Copying via Wasm linear memory avoids Base64 encoding the font between JS and Kotlin.
+    val length = arrayBufferByteLength(buffer)
+    if (length <= 0) return ByteArray(0)
+    return withScopedMemoryAllocator { allocator ->
+        val pointer = allocator.allocate(length)
+        copyArrayBufferToWasmMemory(buffer, wasmMemory, pointer.address.toInt())
+        val bytes = ByteArray(length)
+        var offset = 0
+        val intCount = length / 4
+        var index = 0
+        while (index < intCount) {
+            val value = (pointer + offset).loadInt()
+            bytes[offset] = value.toByte()
+            bytes[offset + 1] = (value shr 8).toByte()
+            bytes[offset + 2] = (value shr 16).toByte()
+            bytes[offset + 3] = (value shr 24).toByte()
+            offset += 4
+            index++
+        }
+        while (offset < length) {
+            bytes[offset] = (pointer + offset).loadByte()
+            offset++
+        }
+        bytes
+    }
+}
+
 fun main() {
     val body = document.body ?: return
 
     // Validate the host and enable edge-to-edge before creating the viewport.
     val hostSupport = preparePlatformHost()
+    val fontBuffer = if (hostSupport == HostSupport.Supported) {
+        fetchCjkFont(CJK_FONT_RES_PATH)
+    } else {
+        null
+    }
 
     ComposeViewport(body) {
+        val appViewModel = if (hostSupport == HostSupport.Supported) {
+            viewModel { AppViewModel() }
+        } else {
+            null
+        }
         val fontFamilyResolver = LocalFontFamilyResolver.current
         var fontsReady by remember { mutableStateOf(false) }
 
@@ -38,7 +103,8 @@ fun main() {
         // only after the font is ready, avoiding tofu glyph flash.
         LaunchedEffect(Unit) {
             try {
-                val bytes = Res.readBytes(CJK_FONT_RES_PATH)
+                val buffer = fontBuffer?.await<JsAny>()
+                val bytes = if (buffer == null) ByteArray(0) else arrayBufferToByteArray(buffer)
                 if (bytes.isNotEmpty()) {
                     val fontFamily = FontFamily(Font("NotoSansSC", bytes))
                     fontFamilyResolver.preload(fontFamily)
@@ -51,7 +117,7 @@ fun main() {
 
         if (fontsReady) {
             when (hostSupport) {
-                HostSupport.Supported -> App()
+                HostSupport.Supported -> App(appViewModel!!)
                 HostSupport.Unsupported -> UnsupportedHostScreen()
             }
         }
