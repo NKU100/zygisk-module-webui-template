@@ -1,0 +1,228 @@
+package io.github.nku100.webui.app
+
+import androidx.compose.runtime.Immutable
+import io.github.nku100.webui.data.ConfigRepository
+import io.github.nku100.webui.data.ModuleConfig
+import io.github.nku100.webui.data.ModuleMetadata
+import io.github.nku100.webui.data.ModuleRepository
+import io.github.nku100.webui.data.PackageSettings
+import io.github.nku100.webui.platform.RootEnvironment
+import io.github.nku100.webui.ui.screen.settings.UpdateChannel
+import io.github.nku100.webui.ui.theme.ThemeMode
+import io.github.nku100.webui.ui.theme.normalizePageScale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+@Immutable
+data class ModuleState(
+    val config: ModuleConfig = ModuleConfig(),
+    val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
+    val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    val updateChannelVisible: Boolean = false,
+    val rootEnvironment: RootEnvironment? = null,
+    val moduleMetadata: ModuleMetadata = ModuleMetadata(),
+    val isLoading: Boolean = true,
+    val hasLoaded: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val loadError: String? = null,
+)
+
+class ModuleController(
+    private val configRepository: ConfigRepository,
+    private val moduleRepository: ModuleRepository,
+    private val rootEnvironment: suspend () -> RootEnvironment,
+    private val toast: (String) -> Unit,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(ModuleState())
+    val state: StateFlow<ModuleState> = _state.asStateFlow()
+
+    private val loadMutex = Mutex()
+    private val configMutex = Mutex()
+    private val channelMutex = Mutex()
+
+    fun load() {
+        launchNow {
+            loadMutex.withLock {
+                _state.update { it.copy(isLoading = true, loadError = null) }
+                val errors = mutableListOf<String>()
+
+                val environment = try {
+                    rootEnvironment()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errors += "Failed to inspect root environment: ${error.message ?: "unknown error"}"
+                    RootEnvironment()
+                }
+
+                val config = try {
+                    configRepository.load()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errors += "Failed to load config: ${error.message ?: "unknown error"}"
+                    null
+                }
+
+                val metadata = try {
+                    moduleRepository.read()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errors += "Failed to read module metadata: ${error.message ?: "unknown error"}"
+                    null
+                }
+
+                _state.update { current ->
+                    val nextConfig = config ?: current.config
+                    val nextMetadata = metadata ?: current.moduleMetadata
+                    current.copy(
+                        config = nextConfig,
+                        themeMode = resolveThemeMode(nextConfig),
+                        updateChannel = metadata?.updateChannel ?: current.updateChannel,
+                        updateChannelVisible = metadata?.updateChannelVisible ?: current.updateChannelVisible,
+                        rootEnvironment = environment,
+                        moduleMetadata = nextMetadata,
+                        isLoading = false,
+                        hasLoaded = true,
+                        loadError = errors.takeIf { it.isNotEmpty() }?.joinToString("\n"),
+                    )
+                }
+                errors.forEach(toast)
+            }
+        }
+    }
+
+    fun setEnabled(enabled: Boolean) = persistConfig { it.copy(enabled = enabled) }
+
+    fun setThemeMode(mode: ThemeMode) = persistConfig { it.copy(themeMode = mode.name) }
+
+    fun setEnableMonet(enabled: Boolean) = persistConfig { it.copy(enableMonet = enabled) }
+
+    fun setPageScale(scale: Float) =
+        persistConfig { it.copy(pageScale = normalizePageScale(scale)) }
+
+    fun setNavigationBadgeEnabled(enabled: Boolean) =
+        persistConfig { it.copy(enableNavigationBadge = enabled) }
+
+    fun setEnableBlur(enabled: Boolean) = persistConfig { it.copy(enableBlur = enabled) }
+
+    fun setEnableFloatingBottomBar(enabled: Boolean) =
+        persistConfig { it.copy(enableFloatingBottomBar = enabled) }
+
+    fun setEnableFloatingBottomBarBlur(enabled: Boolean) =
+        persistConfig { it.copy(enableFloatingBottomBarBlur = enabled) }
+
+    fun toggleTargetPackage(packageName: String, enabled: Boolean) = persistConfig { config ->
+        val targets = if (enabled) {
+            (config.targetPackages + packageName).distinct()
+        } else {
+            config.targetPackages - packageName
+        }
+        config.copy(targetPackages = targets)
+    }
+
+    fun savePackageSettings(packageName: String, settings: PackageSettings) =
+        persistConfig { config ->
+            config.copy(packageSettings = config.packageSettings + (packageName to settings))
+        }
+
+    fun setUpdateChannel(channel: UpdateChannel) {
+        launchNow {
+            channelMutex.withLock {
+                val previous = _state.value.updateChannel
+                if (!_state.value.updateChannelVisible || previous == channel) return@withLock
+                _state.update { it.copy(updateChannel = channel) }
+                try {
+                    moduleRepository.setUpdateChannel(channel)
+                    _state.update { current ->
+                        current.copy(
+                            moduleMetadata = current.moduleMetadata.copy(updateChannel = channel),
+                        )
+                    }
+                } catch (error: CancellationException) {
+                    _state.update { it.copy(updateChannel = previous) }
+                    throw error
+                } catch (error: Exception) {
+                    _state.update { it.copy(updateChannel = previous) }
+                    toast("Failed to update channel: ${error.message ?: "unknown error"}")
+                }
+            }
+        }
+    }
+
+    fun refreshRoot() {
+        launchNow {
+            _state.update { it.copy(isRefreshing = true, loadError = null) }
+            try {
+                val environment = rootEnvironment()
+                _state.update {
+                    it.copy(
+                        rootEnvironment = environment,
+                        isRefreshing = false,
+                    )
+                }
+            } catch (error: CancellationException) {
+                _state.update { it.copy(isRefreshing = false) }
+                throw error
+            } catch (error: Exception) {
+                val message = "Failed to inspect root environment: ${error.message ?: "unknown error"}"
+                _state.update {
+                    it.copy(
+                        rootEnvironment = RootEnvironment(),
+                        isRefreshing = false,
+                        loadError = message,
+                    )
+                }
+                toast(message)
+            }
+        }
+    }
+
+    fun packageSettings(packageName: String): PackageSettings =
+        _state.value.config.packageSettings[packageName] ?: PackageSettings()
+
+    private fun persistConfig(transform: (ModuleConfig) -> ModuleConfig) {
+        launchNow {
+            configMutex.withLock {
+                val previous = _state.value.config
+                val next = transform(previous)
+                if (next == previous) return@withLock
+                _state.update {
+                    it.copy(config = next, themeMode = resolveThemeMode(next))
+                }
+                try {
+                    configRepository.save(next)
+                } catch (error: CancellationException) {
+                    restoreConfig(previous)
+                    throw error
+                } catch (error: Exception) {
+                    restoreConfig(previous)
+                    toast("Failed to save config: ${error.message ?: "unknown error"}")
+                }
+            }
+        }
+    }
+
+    private fun restoreConfig(previous: ModuleConfig) {
+        _state.update {
+            it.copy(config = previous, themeMode = resolveThemeMode(previous))
+        }
+    }
+
+    private fun launchNow(block: suspend () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+    }
+}
+
+internal fun resolveThemeMode(config: ModuleConfig): ThemeMode =
+    ThemeMode.entries.find { it.name == config.themeMode } ?: ThemeMode.FOLLOW_SYSTEM

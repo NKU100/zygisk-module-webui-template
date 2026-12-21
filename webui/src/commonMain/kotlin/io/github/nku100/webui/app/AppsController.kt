@@ -1,0 +1,191 @@
+package io.github.nku100.webui.app
+
+import androidx.compose.runtime.Immutable
+import io.github.nku100.webui.data.PackageRepository
+import io.github.nku100.webui.platform.PackageInfo
+import io.github.nku100.webui.ui.component.SearchDomainState
+import io.github.nku100.webui.ui.component.SearchResultStatus
+import io.github.nku100.webui.ui.component.cleared
+import io.github.nku100.webui.ui.component.withQuery
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@Immutable
+data class AppsState(
+    val packageListFailed: Boolean = false,
+    val packages: List<PackageInfo> = emptyList(),
+    val visiblePackages: List<PackageInfo> = emptyList(),
+    val targetPackages: Set<String> = emptySet(),
+    val loading: Boolean = true,
+    val hasLoaded: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val showSystemApps: Boolean = false,
+    val search: SearchDomainState = SearchDomainState(),
+    val searchResults: List<PackageInfo> = emptyList(),
+)
+
+class AppsController(
+    private val packages: PackageRepository,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(AppsState())
+    val state: StateFlow<AppsState> = _state.asStateFlow()
+
+    fun load() {
+        launchNow {
+            _state.update { it.copy(loading = true) }
+            fetchPackages()
+        }
+    }
+
+    fun refresh() {
+        launchNow {
+            if (_state.value.isRefreshing) return@launchNow
+            _state.update { it.copy(isRefreshing = true) }
+            fetchPackages()
+        }
+    }
+
+    fun toggleShowSystemApps() {
+        _state.update { current ->
+            deriveState(current.copy(showSystemApps = !current.showSystemApps), current.targetPackages)
+        }
+    }
+
+    fun onQueryChanged(query: String) {
+        _state.update { current ->
+            deriveState(
+                current.copy(search = current.search.withQuery(query)),
+                current.targetPackages,
+            )
+        }
+    }
+
+    fun clearSearch() {
+        _state.update { current ->
+            deriveState(
+                current.copy(search = current.search.cleared()),
+                current.targetPackages,
+            )
+        }
+    }
+
+    fun updateTargetPackages(targetPackages: Collection<String>) {
+        val targets = targetPackages.toSet()
+        _state.update { current ->
+            if (current.targetPackages == targets) {
+                current
+            } else {
+                deriveState(current, targets, resort = true)
+            }
+        }
+    }
+
+    fun findPackage(packageName: String): PackageInfo? =
+        _state.value.packages.firstOrNull { it.packageName == packageName }
+
+    private suspend fun fetchPackages() {
+        try {
+            val loaded = packages.listPackages()
+            _state.update { current ->
+                val sorted = sortPackages(loaded, current.targetPackages)
+                deriveState(
+                    current.copy(
+                        packages = sorted,
+                        packageListFailed = false,
+                        loading = false,
+                        hasLoaded = true,
+                        isRefreshing = false,
+                    ),
+                    current.targetPackages,
+                )
+            }
+        } catch (error: CancellationException) {
+            _state.update { it.copy(loading = false, isRefreshing = false) }
+            throw error
+        } catch (_: Exception) {
+            _state.update {
+                it.copy(
+                    packageListFailed = true,
+                    loading = false,
+                    hasLoaded = true,
+                    isRefreshing = false,
+                )
+            }
+        }
+    }
+
+    private fun deriveState(
+        state: AppsState,
+        targets: Set<String>,
+        resort: Boolean = false,
+    ): AppsState {
+        val sortedPackages = if (resort) sortPackages(state.packages, targets) else state.packages
+        val visible = filterDisplayPackages(sortedPackages, state.showSystemApps, targets)
+        val query = state.search.query
+        val results = if (query.isEmpty()) {
+            emptyList()
+        } else {
+            searchPackages(visible, query, targets)
+        }
+        val search = if (query.isEmpty()) {
+            state.search.cleared()
+        } else {
+            state.search.copy(
+                resultStatus = if (results.isEmpty()) {
+                    SearchResultStatus.Empty
+                } else {
+                    SearchResultStatus.Results
+                },
+            )
+        }
+        return state.copy(
+            packages = sortedPackages,
+            visiblePackages = visible,
+            targetPackages = targets,
+            search = search,
+            searchResults = results,
+        )
+    }
+
+    private fun launchNow(block: suspend () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+    }
+}
+
+internal fun filterDisplayPackages(
+    packages: List<PackageInfo>,
+    showSystemApps: Boolean,
+    targetPackages: Set<String>,
+): List<PackageInfo> = if (showSystemApps) {
+    packages
+} else {
+    packages.filter { !it.isSystemApp || it.packageName in targetPackages }
+}
+
+internal fun sortPackages(
+    packages: List<PackageInfo>,
+    targetPackages: Set<String>,
+): List<PackageInfo> = packages.sortedWith(
+    compareBy<PackageInfo> { if (it.packageName in targetPackages) 0 else 1 }
+        .thenBy { it.label.lowercase() }
+        .thenBy { it.packageName.lowercase() }
+)
+
+internal fun searchPackages(
+    packages: List<PackageInfo>,
+    query: String,
+    targetPackages: Set<String>,
+): List<PackageInfo> {
+    val filtered = packages.filter {
+        it.label.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
+    }
+    return sortPackages(filtered, targetPackages)
+}
