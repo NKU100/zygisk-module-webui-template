@@ -49,6 +49,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun App() {
     val viewModel = viewModel { AppViewModel() }
+    App(viewModel)
+}
+
+@Composable
+fun App(viewModel: AppViewModel) {
     val container = viewModel.container
     val moduleState by container.moduleController.state.collectAsState()
     val appsState by container.appsController.state.collectAsState()
