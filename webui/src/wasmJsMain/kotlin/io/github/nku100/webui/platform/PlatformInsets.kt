@@ -1,15 +1,13 @@
 package io.github.nku100.webui.platform
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nku100.webui.ui.theme.LocalPageScale
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
-
-// KernelSU converts physical insets to density-independent CSS pixels before injection.
-// With width=device-width these values are already dp; dividing by DPR would shrink them.
 
 @JsFun("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-top')) || 0")
 private external fun getSafeAreaInsetTopDp(): Float
@@ -17,30 +15,80 @@ private external fun getSafeAreaInsetTopDp(): Float
 @JsFun("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom')) || 0")
 private external fun getSafeAreaInsetBottomDp(): Float
 
-/**
- * Reads a safe-area-inset CSS variable (already converted to dp), polling until a
- * non-zero value appears or a timeout is reached. KernelSU injects the values
- * asynchronously after enableEdgeToEdge(true) is called.
- */
+@JsFun("""(callback) => {
+    window.__composeSafeAreaCallback = callback;
+    if (!window.__composeSafeAreaObserver) {
+        const notify = () => {
+            const cb = window.__composeSafeAreaCallback;
+            if (cb) cb();
+        };
+        const observer = new MutationObserver(notify);
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['style', 'class']
+        });
+        if (document.head) {
+            observer.observe(document.head, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+        }
+        window.addEventListener('resize', notify);
+        window.__composeSafeAreaObserver = { observer, notify };
+    }
+}""")
+private external fun installSafeAreaObserver(callback: () -> Unit)
+
+@JsFun("""() => {
+    window.__composeSafeAreaCallback = null;
+    const installed = window.__composeSafeAreaObserver;
+    if (installed) {
+        installed.observer.disconnect();
+        window.removeEventListener('resize', installed.notify);
+        window.__composeSafeAreaObserver = null;
+    }
+}""")
+private external fun removeSafeAreaObserver()
+
+private var hostSafeAreaTopDp by mutableStateOf(0f)
+private var hostSafeAreaBottomDp by mutableStateOf(0f)
+private var safeAreaSubscribers = 0
+
+private fun refreshSafeArea() {
+    hostSafeAreaTopDp = getSafeAreaInsetTopDp()
+    hostSafeAreaBottomDp = getSafeAreaInsetBottomDp()
+}
+
+private val safeAreaCallback: () -> Unit = { refreshSafeArea() }
+
 @Composable
-private fun rememberSafeAreaInset(reader: () -> Float, pageScale: Float): Dp {
-    val insetDp = produceState((reader() / pageScale).dp, pageScale) {
-        // Poll for up to 2 seconds to capture async inset injection
-        var attempts = 0
-        while (attempts < 20) {
-            delay(100.milliseconds)
-            val dp = reader() / pageScale
-            val newDp = dp.dp
-            if (newDp != value) value = newDp
-            if (dp > 0f) break
-            attempts++
+private fun rememberSafeAreaRegistration() {
+    DisposableEffect(Unit) {
+        if (safeAreaSubscribers == 0) {
+            refreshSafeArea()
+            installSafeAreaObserver(safeAreaCallback)
+        }
+        safeAreaSubscribers++
+        onDispose {
+            safeAreaSubscribers--
+            if (safeAreaSubscribers == 0) {
+                removeSafeAreaObserver()
+            }
         }
     }
-    return insetDp.value
 }
 
 @Composable
-actual fun statusBarTopPadding(): Dp = rememberSafeAreaInset(::getSafeAreaInsetTopDp, LocalPageScale.current)
+actual fun statusBarTopPadding(): Dp {
+    rememberSafeAreaRegistration()
+    val scale = LocalPageScale.current
+    return (hostSafeAreaTopDp / scale).dp
+}
 
 @Composable
-actual fun navigationBarBottomPadding(): Dp = rememberSafeAreaInset(::getSafeAreaInsetBottomDp, LocalPageScale.current)
+actual fun navigationBarBottomPadding(): Dp {
+    rememberSafeAreaRegistration()
+    val scale = LocalPageScale.current
+    return (hostSafeAreaBottomDp / scale).dp
+}

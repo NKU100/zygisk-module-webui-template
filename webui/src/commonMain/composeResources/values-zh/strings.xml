@@ -103,4 +103,8 @@
     <string name="page_scale_summary">调整界面文字和布局大小</string>
     <string name="navigation_badge">导航角标</string>
     <string name="navigation_badge_summary">在应用页显示已选目标应用数量</string>
+
+    <!-- Host support -->
+    <string name="unsupported_host_title">需要升级 KernelSU</string>
+    <string name="unsupported_host_message">当前 WebUI 需要 KernelSU v3.3.2 或更高版本，并提供新版应用与文件接口。</string>
 </resources>

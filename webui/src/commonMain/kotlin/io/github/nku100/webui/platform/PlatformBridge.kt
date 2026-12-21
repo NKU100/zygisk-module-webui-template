@@ -25,6 +25,18 @@ data class PackageInfo(
  */
 expect val isAndroidPlatform: Boolean
 
+enum class PlatformKind {
+    ANDROID,
+    KERNELSU_WEBVIEW,
+}
+
+expect val platformKind: PlatformKind
+
+/**
+ * Validates the host and performs pre-viewport setup such as enabling edge-to-edge.
+ */
+expect fun preparePlatformHost(): HostSupport
+
 /**
  * Whether the platform API is available for saving config / executing commands.
  * - Android: always true (runs as Zygisk module WebUI with root)
@@ -56,6 +68,9 @@ expect object PlatformBridge {
 
     /** Read text content from a file path. */
     suspend fun readFile(path: String): String
+
+    /** Whether a file or directory exists at the supplied path. */
+    suspend fun fileExists(path: String): Boolean
 
     /** Write text content to a file path. */
     suspend fun writeFile(path: String, content: String)

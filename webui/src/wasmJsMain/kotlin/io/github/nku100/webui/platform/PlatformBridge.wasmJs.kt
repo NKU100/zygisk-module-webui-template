@@ -1,17 +1,10 @@
 package io.github.nku100.webui.platform
 
 import kotlinx.coroutines.await
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.js.Promise
 
-// JS interop: bridge to KernelSU's ksu object (v3.0.2 API)
-// Official API: https://www.npmjs.com/package/kernelsu
-
-// exec uses callback pattern: ksu.exec(command, options, callbackName)
-// KernelSU will call window[callbackName](errno, stdout, stderr)
 @JsFun("""
 (command, options) => {
     return new Promise((resolve, reject) => {
@@ -31,35 +24,76 @@ import kotlin.js.Promise
 """)
 private external fun ksuExecJs(command: String, options: JsAny): Promise<JsAny>
 
-// Empty JS object for default exec options
 @JsFun("() => ({})")
 private external fun emptyJsObject(): JsAny
 
-// toast: ksu.toast(message) — synchronous
 @JsFun("(msg) => ksu.toast(msg)")
 private external fun ksuToastJs(message: String)
 
-// moduleInfo: ksu.moduleInfo() — synchronous, returns string
-@JsFun("() => ksu.moduleInfo()")
-private external fun ksuModuleInfoJs(): JsString
-
-// getPackagesInfo: ksu.getPackagesInfo(packages) — synchronous, returns JSON string
-@JsFun("(pkgs) => { try { return ksu.getPackagesInfo(pkgs); } catch(e) { return '[]'; } }")
-private external fun ksuGetPackagesInfoJs(packages: String): String
-
-// fullScreen: ksu.fullScreen(isFullScreen)
-@JsFun("(v) => ksu.fullScreen(v)")
-private external fun ksuFullScreenJs(isFullScreen: Boolean)
-
-// enableEdgeToEdge: ksu.enableEdgeToEdge(enable)
 @JsFun("(v) => ksu.enableEdgeToEdge(v)")
 private external fun ksuEnableEdgeToEdgeJs(enable: Boolean)
 
-// exit: ksu.exit()
-@JsFun("() => ksu.exit()")
-private external fun ksuExitJs()
+@JsFun("""
+() => {
+    const ksu = typeof window !== 'undefined' ? window.ksu : undefined;
+    if (!ksu) {
+        return JSON.stringify({
+            hasExec: false,
+            hasToast: false,
+            hasEnableEdgeToEdge: false,
+            pmVersion: 0,
+            ioVersion: 0
+        });
+    }
+    let pmVersion = 0;
+    let ioVersion = 0;
+    try {
+        if (typeof ksu.pm === 'function') pmVersion = Number(ksu.pm().version()) || 0;
+    } catch (_) {}
+    try {
+        if (typeof ksu.io === 'function') ioVersion = Number(ksu.io().version()) || 0;
+    } catch (_) {}
+    return JSON.stringify({
+        hasExec: typeof ksu.exec === 'function',
+        hasToast: typeof ksu.toast === 'function',
+        hasEnableEdgeToEdge: typeof ksu.enableEdgeToEdge === 'function',
+        pmVersion: pmVersion,
+        ioVersion: ioVersion
+    });
+}
+""")
+private external fun readHostCapabilitySnapshotJs(): String
 
-// Utility helpers
+@JsFun("(type) => ksu.pm().listPackages(type)")
+private external fun ksuPmListPackagesJs(type: String): String
+
+@JsFun("(namesJson) => ksu.pm().getPackagesInfo(namesJson)")
+private external fun ksuPmGetPackagesInfoJs(namesJson: String): String
+
+@JsFun("(path) => ksu.io().File(path).exists()")
+private external fun ksuFileExistsJs(path: String): Boolean
+
+@JsFun("(path) => ksu.io().FileInputStream().open(path)")
+private external fun ksuInputStreamOpenJs(path: String): String
+
+@JsFun("(id, maxBytes) => ksu.io().FileInputStream().read(id, maxBytes)")
+private external fun ksuInputStreamReadJs(id: String, maxBytes: Int): String
+
+@JsFun("(id) => ksu.io().FileInputStream().close(id)")
+private external fun ksuInputStreamCloseJs(id: String): Boolean
+
+@JsFun("(path, append) => ksu.io().FileOutputStream().open(path, append)")
+private external fun ksuOutputStreamOpenJs(path: String, append: Boolean): String
+
+@JsFun("(id, data) => ksu.io().FileOutputStream().write(id, data)")
+private external fun ksuOutputStreamWriteJs(id: String, data: String): Boolean
+
+@JsFun("(id) => ksu.io().FileOutputStream().flush(id)")
+private external fun ksuOutputStreamFlushJs(id: String): Boolean
+
+@JsFun("(id) => ksu.io().FileOutputStream().close(id)")
+private external fun ksuOutputStreamCloseJs(id: String): Boolean
+
 @JsFun("(result) => result.errno")
 private external fun getErrno(result: JsAny): Int
 
@@ -69,21 +103,8 @@ private external fun getStdout(result: JsAny): String
 @JsFun("(result) => result.stderr")
 private external fun getStderr(result: JsAny): String
 
-@JsFun("(arr) => arr.length")
-private external fun arrayLength(arr: JsAny): Int
-
-@JsFun("(arr, i) => arr[i]")
-private external fun arrayGet(arr: JsAny, index: Int): JsAny
-
-@JsFun("(obj, key) => obj[key] || ''")
-private external fun objGetString(obj: JsAny, key: String): String
-
-actual val isAndroidPlatform: Boolean = false
-
 @JsFun("() => typeof window !== 'undefined' && typeof window.ksu !== 'undefined' && window.ksu != null")
 private external fun hasKsuApiJs(): Boolean
-
-actual fun hasPlatformApi(): Boolean = hasKsuApiJs()
 
 @JsFun("""(url) => {
     if (typeof window.ksu !== 'undefined' && window.ksu.exec) {
@@ -106,6 +127,42 @@ actual fun hasPlatformApi(): Boolean = hasKsuApiJs()
 }""")
 private external fun openUrlJs(url: String)
 
+private object WebViewFileInput : RawFileInput {
+    override fun open(path: String): String = ksuInputStreamOpenJs(path)
+    override fun read(id: String, maxBytes: Int): String = ksuInputStreamReadJs(id, maxBytes)
+    override fun close(id: String): Boolean = ksuInputStreamCloseJs(id)
+}
+
+private object WebViewFileOutput : RawFileOutput {
+    override fun open(path: String, append: Boolean): String = ksuOutputStreamOpenJs(path, append)
+    override fun write(id: String, base64: String): Boolean = ksuOutputStreamWriteJs(id, base64)
+    override fun flush(id: String): Boolean = ksuOutputStreamFlushJs(id)
+    override fun close(id: String): Boolean = ksuOutputStreamCloseJs(id)
+}
+
+actual val isAndroidPlatform: Boolean = false
+
+actual val platformKind: PlatformKind = PlatformKind.KERNELSU_WEBVIEW
+
+actual fun preparePlatformHost(): HostSupport {
+    val snapshot = try {
+        parseHostCapabilitySnapshot(readHostCapabilitySnapshotJs())
+    } catch (_: Exception) {
+        return HostSupport.Unsupported
+    }
+    val support = evaluateHostSupport(snapshot)
+    if (support == HostSupport.Supported) {
+        try {
+            ksuEnableEdgeToEdgeJs(true)
+        } catch (_: Throwable) {
+            return HostSupport.Unsupported
+        }
+    }
+    return support
+}
+
+actual fun hasPlatformApi(): Boolean = hasKsuApiJs()
+
 actual fun openUrl(url: String) = openUrlJs(url)
 
 actual object PlatformBridge {
@@ -123,32 +180,18 @@ actual object PlatformBridge {
     }
 
     actual suspend fun listPackages(): List<PackageInfo> {
-        val packages = RootAccess.packages()
-        val labels = mutableMapOf<String, String>()
-        try {
-            val infoJson = ksuGetPackagesInfoJs(Json.encodeToString(packages.map { it.packageName }))
-            for (element in Json.parseToJsonElement(infoJson).jsonArray) {
-                val obj = element.jsonObject
-                val name = obj["packageName"]?.jsonPrimitive?.content ?: continue
-                val label = obj["appLabel"]?.jsonPrimitive?.content ?: continue
-                if (label.isNotBlank()) labels[name] = label
-            }
-        } catch (_: Exception) {
-            // Some WebUI hosts cannot supply labels; the root inventory remains authoritative.
-        }
-        return packages.map { it.copy(label = labels[it.packageName] ?: it.packageName,
-            iconModel = "ksu://icon/${it.packageName}") }
+        val names = parseKsuPackageNames(ksuPmListPackagesJs("all"))
+        check(names.isNotEmpty()) { "KernelSU package inventory is empty" }
+        val rawMetadata = ksuPmGetPackagesInfoJs(Json.encodeToString(names))
+        return normalizeKsuPackageMetadata(names, rawMetadata)
     }
 
-    actual suspend fun readFile(path: String): String {
-        val escapedPath = path.replace("'", "'\\''")
-        val result = exec("cat '$escapedPath' 2>/dev/null || echo ''")
-        return result.stdout
-    }
+    actual suspend fun readFile(path: String): String =
+        readBytesChunked(WebViewFileInput, path) { yield() }.decodeToString()
+
+    actual suspend fun fileExists(path: String): Boolean = ksuFileExistsJs(path)
 
     actual suspend fun writeFile(path: String, content: String) {
-        val escapedPath = path.replace("'", "'\\''")
-        val escaped = content.replace("'", "'\\''")
-        exec("echo '${escaped}' > '${escapedPath}'")
+        writeBytesChunked(WebViewFileOutput, path, content.encodeToByteArray()) { yield() }
     }
 }
