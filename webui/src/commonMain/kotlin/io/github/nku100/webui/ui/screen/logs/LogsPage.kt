@@ -1,6 +1,4 @@
 package io.github.nku100.webui.ui.screen.logs
-import org.jetbrains.compose.resources.stringResource
-import io.github.nku100.webui.generated.resources.*
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,13 +46,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.nku100.webui.platform.isAndroidPlatform
-import io.github.nku100.webui.ui.component.SearchBox
-import io.github.nku100.webui.ui.component.SearchPager
+import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.clear_logs
+import io.github.nku100.webui.generated.resources.collapse_log
+import io.github.nku100.webui.generated.resources.done
+import io.github.nku100.webui.generated.resources.error_prefix
+import io.github.nku100.webui.generated.resources.expand_log
+import io.github.nku100.webui.generated.resources.filter
+import io.github.nku100.webui.generated.resources.level_all
+import io.github.nku100.webui.generated.resources.lines_count
+import io.github.nku100.webui.generated.resources.loading
+import io.github.nku100.webui.generated.resources.no_logs_yet
+import io.github.nku100.webui.generated.resources.no_matching_logs
+import io.github.nku100.webui.generated.resources.pull_to_refresh
+import io.github.nku100.webui.generated.resources.refreshing
+import io.github.nku100.webui.generated.resources.release_to_refresh
+import io.github.nku100.webui.generated.resources.search_logs
+import io.github.nku100.webui.generated.resources.tab_logs
+import io.github.nku100.webui.ui.component.SearchAnchor
+import io.github.nku100.webui.ui.component.SearchPanelOverlay
+import io.github.nku100.webui.ui.component.SearchPanelPhase
+import io.github.nku100.webui.ui.component.SearchPanelState
+import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.StatusTag
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
@@ -70,10 +88,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -82,6 +100,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun LogsPage(
     state: LogsUiState,
     actions: LogsActions,
+    searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
     enableBlur: Boolean = false,
@@ -91,11 +110,8 @@ fun LogsPage(
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
-
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
-
-    // Keep the newest logs visible when the user is already near the top.
     val shouldAutoScrollToLatest by remember {
         derivedStateOf {
             val firstVisible = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
@@ -115,15 +131,17 @@ fun LogsPage(
         expandedLogIndex.value = null
     }
 
-    val searchStatus = state.searchStatus
     val levelOptions = listOf(null) + LogLevel.entries.toList()
     val levelLabels = listOf(stringResource(Res.string.level_all)) + LogLevel.entries.map {
         it.name.lowercase().replaceFirstChar { c -> c.uppercase() }
     }
+    val searchPanelCollapsed = searchPanel.phase == SearchPanelPhase.Collapsed ||
+        searchPanel.phase == SearchPanelPhase.Collapsing
 
     Scaffold(
         topBar = {
-            searchStatus.TopAppBarAnim(
+            SearchTopBarAnim(
+                visible = searchPanelCollapsed,
                 modifier = Modifier.topBarInsetsPadding(),
                 blurBackdrop = blurBackdrop,
             ) {
@@ -131,7 +149,6 @@ fun LogsPage(
                     color = if (enableBlur) Color.Transparent else colorScheme.surface,
                     title = stringResource(Res.string.tab_logs),
                     actions = {
-                        // Level filter popup
                         OverlayListPopup(
                             show = showFilterPopup.value,
                             popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
@@ -161,11 +178,14 @@ fun LogsPage(
                         ) {
                             Icon(
                                 imageVector = MiuixIcons.Filter,
-                                tint = if (state.selectedLevel != null) colorScheme.primary else colorScheme.onSurface,
+                                tint = if (state.selectedLevel != null) {
+                                    colorScheme.primary
+                                } else {
+                                    colorScheme.onSurface
+                                },
                                 contentDescription = stringResource(Res.string.filter),
                             )
                         }
-                        // Clear button
                         IconButton(
                             modifier = Modifier.padding(end = 16.dp),
                             onClick = actions.onClear,
@@ -187,10 +207,11 @@ fun LogsPage(
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        searchStatus.SearchBox(
-            onSearchStatusChange = actions.onSearchStatusChange,
+        SearchAnchor(
+            state = searchPanel,
+            label = stringResource(Res.string.search_logs),
             isActive = isActive,
-            searchBarTopPadding = dynamicTopPadding,
+            topPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 start = innerPadding.calculateStartPadding(layoutDirection),
@@ -199,7 +220,6 @@ fun LogsPage(
             blurBackdrop = blurBackdrop,
             enableBlur = enableBlur,
         ) { boxHeight ->
-            // Active level-filter chip row
             val chipTopPadding = innerPadding.calculateTopPadding() + boxHeight.value + 6.dp
             PullToRefresh(
                 isRefreshing = state.isRefreshing,
@@ -232,7 +252,6 @@ fun LogsPage(
                     ),
                     overscrollEffect = null,
                 ) {
-                    // Active filter chip
                     if (state.selectedLevel != null) {
                         item {
                             Row(
@@ -258,22 +277,35 @@ fun LogsPage(
                         state.errorMessage != null -> {
                             item {
                                 LogMessageCard(
-                                    message = stringResource(Res.string.error_prefix, state.errorMessage)
+                                    message = stringResource(
+                                        Res.string.error_prefix,
+                                        state.errorMessage.orEmpty(),
+                                    )
                                 )
                             }
                         }
                         state.visibleLines.isEmpty() -> {
                             item {
                                 LogMessageCard(
-                                    message = if (searchStatus.searchText.isNotBlank() || state.selectedLevel != null)
+                                    message = if (state.search.query.isNotBlank() ||
+                                        state.selectedLevel != null
+                                    ) {
                                         stringResource(Res.string.no_matching_logs)
-                                    else
+                                    } else {
                                         stringResource(Res.string.no_logs_yet)
+                                    }
                                 )
                             }
                         }
                         else -> {
-                            item { SmallTitle(text = stringResource(Res.string.lines_count, state.visibleLines.size)) }
+                            item {
+                                SmallTitle(
+                                    text = stringResource(
+                                        Res.string.lines_count,
+                                        state.visibleLines.size,
+                                    )
+                                )
+                            }
                             itemsIndexed(
                                 items = newestFirstLines,
                                 key = { index, _ -> newestFirstLines.lastIndex - index },
@@ -282,7 +314,10 @@ fun LogsPage(
                                     line = line,
                                     isExpanded = expandedLogIndex.value == index,
                                     onClick = {
-                                        expandedLogIndex.value = toggleExpandedLog(expandedLogIndex.value, index)
+                                        expandedLogIndex.value = toggleExpandedLog(
+                                            expandedLogIndex.value,
+                                            index,
+                                        )
                                     },
                                 )
                             }
@@ -300,11 +335,11 @@ fun LogsPage(
 fun LogsSearchOverlay(
     state: LogsUiState,
     actions: LogsActions,
+    searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
     isActive: Boolean = true,
 ) {
-    val searchStatus = state.searchStatus
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
@@ -313,50 +348,60 @@ fun LogsSearchOverlay(
     LaunchedEffect(state.visibleLines) {
         expandedLogIndex.value = null
     }
+    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
 
-    searchStatus.SearchPager(
-        onSearchStatusChange = actions.onSearchStatusChange,
+    SearchPanelOverlay(
+        state = searchPanel,
+        label = stringResource(Res.string.search_logs),
+        query = state.search.query,
+        onQueryChange = actions.onQueryChanged,
+        resultStatus = state.search.resultStatus,
         isActive = isActive,
-        defaultResult = {
-            // SearchPager default slot is unused for logs (the main list is in SearchBox content)
-        },
-        searchBarTopPadding = dynamicTopPadding,
-    ) {
-        val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().overScrollVertical(),
-        ) {
-            item { Spacer(Modifier.height(6.dp)) }
-            when {
-                state.visibleLines.isEmpty() -> {
-                    item {
-                        LogMessageCard(
-                            message = if (searchStatus.searchText.isNotBlank()) {
-                                stringResource(Res.string.no_matching_logs)
-                            } else {
-                                stringResource(Res.string.no_logs_yet)
-                            }
-                        )
+        onCancel = { searchPanel.collapse() },
+        defaultContent = {},
+        resultContent = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .overScrollVertical(),
+            ) {
+                item { Spacer(Modifier.height(6.dp)) }
+                when {
+                    state.visibleLines.isEmpty() -> {
+                        item {
+                            LogMessageCard(
+                                message = if (state.search.query.isNotBlank()) {
+                                    stringResource(Res.string.no_matching_logs)
+                                } else {
+                                    stringResource(Res.string.no_logs_yet)
+                                }
+                            )
+                        }
+                    }
+                    else -> {
+                        itemsIndexed(
+                            items = newestFirstLines,
+                            key = { index, _ -> newestFirstLines.lastIndex - index },
+                        ) { index, line ->
+                            LogLineItem(
+                                line = line,
+                                isExpanded = expandedLogIndex.value == index,
+                                onClick = {
+                                    expandedLogIndex.value = toggleExpandedLog(
+                                        expandedLogIndex.value,
+                                        index,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
-                else -> {
-                    itemsIndexed(
-                        items = newestFirstLines,
-                        key = { index, _ -> newestFirstLines.lastIndex - index },
-                    ) { index, line ->
-                        LogLineItem(
-                            line = line,
-                            isExpanded = expandedLogIndex.value == index,
-                            onClick = {
-                                expandedLogIndex.value = toggleExpandedLog(expandedLogIndex.value, index)
-                            },
-                        )
-                    }
-                }
+                item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
             }
-            item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
-        }
-    }
+        },
+        onCloseCompleted = actions.onClearSearch,
+        topPadding = dynamicTopPadding,
+    )
 }
 
 @Composable
@@ -400,7 +445,11 @@ private fun LogLineItem(line: LogLine, isExpanded: Boolean, onClick: () -> Unit)
                 }
                 if (showExpandIcon) {
                     Icon(
-                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = if (isExpanded) {
+                            Icons.Rounded.ExpandLess
+                        } else {
+                            Icons.Rounded.ExpandMore
+                        },
                         tint = colorScheme.onSurfaceVariantSummary,
                         contentDescription = stringResource(
                             if (isExpanded) Res.string.collapse_log else Res.string.expand_log
@@ -483,10 +532,10 @@ private fun LogMessageCard(message: String) {
 @Composable
 fun levelColor(level: LogLevel): Color = when (level) {
     LogLevel.VERBOSE -> colorScheme.onSurfaceVariantSummary
-    LogLevel.DEBUG   -> Color(0xFF4DA6FF)
-    LogLevel.INFO    -> Color(0xFF4CAF50)
-    LogLevel.WARN    -> Color(0xFFFFA000)
-    LogLevel.ERROR   -> Color(0xFFF44336)
-    LogLevel.FATAL   -> Color(0xFFD50000)
+    LogLevel.DEBUG -> Color(0xFF4DA6FF)
+    LogLevel.INFO -> Color(0xFF4CAF50)
+    LogLevel.WARN -> Color(0xFFFFA000)
+    LogLevel.ERROR -> Color(0xFFF44336)
+    LogLevel.FATAL -> Color(0xFFD50000)
     LogLevel.UNKNOWN -> colorScheme.onSurfaceVariantSummary
 }

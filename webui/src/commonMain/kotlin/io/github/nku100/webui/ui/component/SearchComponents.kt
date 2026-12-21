@@ -1,6 +1,4 @@
 package io.github.nku100.webui.ui.component
-import org.jetbrains.compose.resources.stringResource
-import io.github.nku100.webui.generated.resources.*
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -21,8 +19,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,10 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +52,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,61 +70,62 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
-import io.github.nku100.webui.platform.PlatformBackHandler
+import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.cancel
+import io.github.nku100.webui.generated.resources.clear
+import io.github.nku100.webui.generated.resources.search
+import io.github.nku100.webui.platform.isAndroidPlatform
+import io.github.nku100.webui.platform.statusBarTopPadding
 import io.github.nku100.webui.ui.util.defaultBlurEffect
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.Search
 import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
-/**
- * Ported from KernelSU: SuperSearchBar.kt
- * Full-screen search panel with collapse/expand animation.
- */
 @Composable
-fun SearchStatus.SearchBox(
-    onSearchStatusChange: (SearchStatus) -> Unit,
+fun SearchAnchor(
+    state: SearchPanelState,
+    label: String,
     isActive: Boolean = true,
-    collapseBar: @Composable (SearchStatus, () -> Dp, PaddingValues) -> Unit = { searchStatus, topPadding, innerPadding ->
-        SearchBarFake(searchStatus.label, topPadding, innerPadding)
-    },
-    searchBarTopPadding: () -> Dp = { 12.dp },
+    topPadding: () -> Dp = { 12.dp },
     contentPadding: PaddingValues = PaddingValues(0.dp),
     blurBackdrop: LayerBackdrop? = null,
-    enableBlur: Boolean = false,
-    content: @Composable (MutableState<Dp>) -> Unit
+    @Suppress("UNUSED_PARAMETER") enableBlur: Boolean = false,
+    onExpand: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    content: @Composable (MutableState<Dp>) -> Unit,
 ) {
-    val searchStatus = this
     val density = LocalDensity.current
-
-    val offsetY = remember { mutableIntStateOf(0) }
     val boxHeight = remember { mutableStateOf(0.dp) }
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    val phase = state.phase
+    val anchorOffsetPx = with(density) {
+        (state.anchorOffsetY.value * density.density * 0.9f).toInt()
+    }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .zIndex(10f)
-            .alpha(if (searchStatus.isCollapsed()) 1f else 0f)
+            .alpha(if (phase == SearchPanelPhase.Collapsed) 1f else 0f)
             .offset(y = contentPadding.calculateTopPadding())
-            .onGloballyPositioned {
-                it.positionInWindow().y.apply {
-                    offsetY.intValue = (this@apply * 0.9).toInt()
-                    with(density) {
-                        val newOffsetY = this@apply.toDp()
-                        val newBoxHeight = it.size.height.toDp()
-                        if (searchStatus.offsetY != newOffsetY) {
-                            onSearchStatusChange(searchStatus.copy(offsetY = newOffsetY))
-                        }
-                        boxHeight.value = newBoxHeight
-                    }
+            .onGloballyPositioned { coordinates ->
+                val y = coordinates.positionInWindow().y
+                with(density) {
+                    state.updateAnchorOffset(y.toDp())
+                    boxHeight.value = coordinates.size.height.toDp()
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures { onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDING)) }
+                detectTapGestures {
+                    state.expand()
+                    currentOnExpand()
+                }
             }
             .then(
                 if (blurBackdrop != null) {
@@ -134,12 +135,17 @@ fun SearchStatus.SearchBox(
                 }
             )
     ) {
-        collapseBar(searchStatus, searchBarTopPadding, contentPadding)
-        if (isActive && (searchStatus.isCollapsed() || searchStatus.isAnimatingExpand())) {
+        SearchBarFake(
+            label = label,
+            searchBarTopPadding = topPadding,
+            innerPadding = contentPadding,
+        )
+        if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
             WebViewImeFocusPrimer(
-                active = searchStatus.isCollapsed(),
+                active = phase == SearchPanelPhase.Collapsed,
                 onActivate = {
-                    onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDING))
+                    state.expand()
+                    currentOnExpand()
                 },
                 modifier = Modifier.matchParentSize(),
             )
@@ -147,13 +153,11 @@ fun SearchStatus.SearchBox(
     }
     Box {
         AnimatedVisibility(
-            visible = searchStatus.shouldCollapsed(),
-            enter = fadeIn(tween(300, easing = LinearOutSlowInEasing)) + slideInVertically(
-                tween(300, easing = LinearOutSlowInEasing)
-            ) { -offsetY.intValue },
-            exit = fadeOut(tween(300, easing = LinearOutSlowInEasing)) + slideOutVertically(
-                tween(300, easing = LinearOutSlowInEasing)
-            ) { -offsetY.intValue }
+            visible = phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Collapsing,
+            enter = fadeIn(tween(300, easing = LinearOutSlowInEasing)) +
+                slideInVertically(tween(300, easing = LinearOutSlowInEasing)) { -anchorOffsetPx },
+            exit = fadeOut(tween(300, easing = LinearOutSlowInEasing)) +
+                slideOutVertically(tween(300, easing = LinearOutSlowInEasing)) { -anchorOffsetPx },
         ) {
             content(boxHeight)
         }
@@ -161,51 +165,50 @@ fun SearchStatus.SearchBox(
 }
 
 @Composable
-fun SearchStatus.SearchPager(
-    onSearchStatusChange: (SearchStatus) -> Unit,
-    defaultResult: @Composable () -> Unit,
-    isActive: Boolean = true,
-    expandBar: @Composable (SearchStatus, (SearchStatus) -> Unit, () -> Dp) -> Unit = { searchStatus, onStatusChange, padding ->
-        SearchBar(searchStatus, onStatusChange, padding)
-    },
-    searchBarTopPadding: () -> Dp = { 12.dp },
-    result: @Composable () -> Unit
+fun SearchPanelOverlay(
+    state: SearchPanelState,
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    resultStatus: SearchResultStatus,
+    isActive: Boolean,
+    onCancel: () -> Unit,
+    defaultContent: @Composable () -> Unit,
+    resultContent: @Composable () -> Unit,
+    onCloseCompleted: () -> Unit,
+    topPadding: () -> Dp = { 12.dp },
 ) {
-    val searchStatus = this
-    val collapseSearch = {
-        onSearchStatusChange(
-            searchStatus.copy(
-                searchText = "",
-                current = SearchStatus.Status.COLLAPSING
-            )
-        )
-    }
-    PlatformBackHandler(
-        enabled = isActive && searchStatus.shouldExpand(),
-        onBack = collapseSearch,
-    )
-    val systemBarsPadding = if (io.github.nku100.webui.platform.isAndroidPlatform) {
+    val phase = state.phase
+    val expandedTarget = phase == SearchPanelPhase.Expanding || phase == SearchPanelPhase.Expanded
+    val currentOnCloseCompleted by rememberUpdatedState(onCloseCompleted)
+    val currentOnCancel by rememberUpdatedState(onCancel)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+
+    val systemBarsPadding = if (isAndroidPlatform) {
         WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     } else {
-        io.github.nku100.webui.platform.statusBarTopPadding()
+        statusBarTopPadding()
     }
-    val topPadding by animateDpAsState(
-        targetValue = if (searchStatus.shouldExpand()) {
+    val animatedTopPadding by animateDpAsState(
+        targetValue = if (expandedTarget) {
             systemBarsPadding + 5.dp
         } else {
-            max(searchStatus.offsetY, 0.dp)
+            max(state.anchorOffsetY, 0.dp)
         },
         animationSpec = tween(300, easing = LinearOutSlowInEasing),
-        label = "SearchPagerTopPadding"
+        label = "SearchPagerTopPadding",
     ) {
-        onSearchStatusChange(searchStatus.onAnimationComplete())
+        if (state.onAnimationSettled()) {
+            currentOnCloseCompleted()
+        }
     }
     val surfaceAlpha by animateFloatAsState(
-        if (searchStatus.shouldExpand()) 1f else 0f,
+        targetValue = if (expandedTarget) 1f else 0f,
         animationSpec = tween(200, easing = FastOutSlowInEasing),
-        label = "SearchPagerSurfaceAlpha"
+        label = "SearchPagerSurfaceAlpha",
     )
     val surfaceColor = colorScheme.surface
+    val noOpDragState = rememberDraggableState { }
 
     Column(
         modifier = Modifier
@@ -213,12 +216,12 @@ fun SearchStatus.SearchPager(
             .zIndex(5f)
             .drawBehind { drawRect(surfaceColor.copy(alpha = surfaceAlpha)) }
             .then(
-                if (!searchStatus.isCollapsed()) {
+                if (isActive && phase != SearchPanelPhase.Collapsed) {
                     Modifier
                         .semantics { onClick { false } }
                         .pointerInput(Unit) { detectTapGestures { } }
                         .draggable(
-                            state = rememberDraggableState { },
+                            state = noOpDragState,
                             orientation = Orientation.Horizontal,
                         )
                 } else {
@@ -227,29 +230,51 @@ fun SearchStatus.SearchPager(
             )
     ) {
         Row(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topPadding)
+                .padding(top = animatedTopPadding)
                 .then(
-                    if (!searchStatus.isCollapsed()) Modifier.background(colorScheme.surface)
-                    else Modifier
+                    if (phase != SearchPanelPhase.Collapsed) {
+                        Modifier.background(colorScheme.surface)
+                    } else {
+                        Modifier
+                    }
                 ),
             horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!searchStatus.isCollapsed()) {
+            if (phase != SearchPanelPhase.Collapsed) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .background(colorScheme.surface)
+                        .background(colorScheme.surface),
                 ) {
-                    expandBar(searchStatus, onSearchStatusChange, searchBarTopPadding)
+                    SearchQueryField(
+                        label = label,
+                        query = query,
+                        onQueryChange = { currentOnQueryChange(it) },
+                        expanded = expandedTarget,
+                        onExpandedChange = { expanded ->
+                            if (expanded) {
+                                if (state.phase == SearchPanelPhase.Collapsed ||
+                                    state.phase == SearchPanelPhase.Collapsing
+                                ) {
+                                    state.expand()
+                                }
+                            } else if (state.phase == SearchPanelPhase.Expanding ||
+                                state.phase == SearchPanelPhase.Expanded
+                            ) {
+                                currentOnCancel()
+                            }
+                        },
+                        searchBarTopPadding = topPadding,
+                    )
                 }
             }
             AnimatedVisibility(
-                visible = searchStatus.isExpand() || searchStatus.isAnimatingExpand(),
+                visible = expandedTarget,
                 enter = expandHorizontally() + slideInHorizontally(initialOffsetX = { it }),
-                exit = shrinkHorizontally() + slideOutHorizontally(targetOffsetX = { it })
+                exit = shrinkHorizontally() + slideOutHorizontally(targetOffsetX = { it }),
             ) {
                 Text(
                     text = stringResource(Res.string.cancel),
@@ -257,47 +282,51 @@ fun SearchStatus.SearchPager(
                     color = colorScheme.primary,
                     modifier = Modifier
                         .padding(start = 4.dp, end = 16.dp, bottom = 6.dp)
-                        .deferredTopPadding(searchBarTopPadding)
+                        .deferredTopPadding(topPadding)
                         .clickable(
                             interactionSource = null,
-                            enabled = searchStatus.isExpand(),
-                            indication = null
+                            enabled = phase == SearchPanelPhase.Expanded,
+                            indication = null,
                         ) {
-                            collapseSearch()
-                        }
+                            currentOnCancel()
+                        },
                 )
             }
         }
         AnimatedVisibility(
-            visible = searchStatus.isExpand(),
+            visible = phase == SearchPanelPhase.Expanded,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(1f),
             enter = fadeIn(),
-            exit = fadeOut()
+            exit = fadeOut(),
         ) {
-            when (searchStatus.resultStatus) {
-                SearchStatus.ResultStatus.DEFAULT -> defaultResult()
-                SearchStatus.ResultStatus.EMPTY -> {}
-                SearchStatus.ResultStatus.LOAD -> {}
-                SearchStatus.ResultStatus.SHOW -> result()
+            when (resultStatus) {
+                SearchResultStatus.Default -> defaultContent()
+                SearchResultStatus.Empty,
+                SearchResultStatus.Loading,
+                -> Unit
+                SearchResultStatus.Results -> resultContent()
             }
         }
     }
 }
 
 @Composable
-fun SearchBar(
-    searchStatus: SearchStatus,
-    onSearchStatusChange: (SearchStatus) -> Unit,
+fun SearchQueryField(
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     searchBarTopPadding: () -> Dp = { 12.dp },
 ) {
     val focusRequester = remember { FocusRequester() }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var requestedFocus by rememberSaveable { mutableStateOf(false) }
 
     InputField(
-        query = searchStatus.searchText,
-        onQueryChange = { onSearchStatusChange(searchStatus.copy(searchText = it)) },
+        query = query,
+        onQueryChange = onQueryChange,
         label = "",
         leadingIcon = {
             Icon(
@@ -311,13 +340,11 @@ fun SearchBar(
         },
         trailingIcon = {
             AnimatedVisibility(
-                searchStatus.searchText.isNotEmpty(),
+                visible = query.isNotEmpty(),
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut(),
             ) {
-                val clearSearch = {
-                    onSearchStatusChange(searchStatus.copy(searchText = ""))
-                }
+                val clearSearch = { onQueryChange("") }
                 Box(modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = MiuixIcons.Basic.SearchCleanup,
@@ -328,7 +355,7 @@ fun SearchBar(
                             .padding(start = 8.dp, end = 16.dp)
                             .clickable(
                                 interactionSource = null,
-                                indication = null
+                                indication = null,
                             ) {
                                 clearSearch()
                             },
@@ -336,10 +363,10 @@ fun SearchBar(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .padding(start = 8.dp, end = 16.dp)
+                            .padding(start = 8.dp, end = 16.dp),
                     ) {
                         WebViewClearFocusGuard(
-                            active = searchStatus.searchText.isNotEmpty() && searchStatus.shouldExpand(),
+                            active = query.isNotEmpty() && expanded,
                             onClear = clearSearch,
                             modifier = Modifier.matchParentSize(),
                         )
@@ -352,27 +379,22 @@ fun SearchBar(
             .padding(horizontal = 12.dp)
             .deferredTopPadding(searchBarTopPadding)
             .padding(bottom = 6.dp)
-            .focusRequester(focusRequester),
+            .focusRequester(focusRequester)
+            .semantics { contentDescription = label },
         onSearch = { },
-        expanded = searchStatus.shouldExpand(),
-        onExpandedChange = {
-            onSearchStatusChange(
-                searchStatus.copy(
-                    current = if (it) SearchStatus.Status.EXPANDED else SearchStatus.Status.COLLAPSED
-                )
-            )
-        }
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     )
-    LaunchedEffect(Unit) {
-        if (!expanded && searchStatus.shouldExpand()) {
+    LaunchedEffect(expanded) {
+        if (!requestedFocus && expanded) {
             focusRequester.requestFocus()
-            expanded = true
+            requestedFocus = true
         }
     }
 }
 
 @Composable
-fun SearchBarFake(
+private fun SearchBarFake(
     label: String,
     searchBarTopPadding: () -> Dp = { 12.dp },
     innerPadding: PaddingValues = PaddingValues(0.dp),
@@ -399,22 +421,52 @@ fun SearchBarFake(
             .padding(horizontal = 12.dp)
             .padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
-                end = innerPadding.calculateEndPadding(layoutDirection)
+                end = innerPadding.calculateEndPadding(layoutDirection),
             )
             .deferredTopPadding(searchBarTopPadding)
             .padding(bottom = 6.dp),
         onSearch = { },
         enabled = false,
         expanded = false,
-        onExpandedChange = { }
+        onExpandedChange = { },
     )
 }
 
-/**
- * Deferred top padding: reads the padding value in the layout phase,
- * avoiding recomposition on every scroll tick.
- * Ported from KernelSU: SuperSearchBar.kt deferredTopPadding.
- */
+@Composable
+fun SearchTopBarAnim(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    blurBackdrop: LayerBackdrop? = null,
+    content: @Composable () -> Unit,
+) {
+    val topAppBarAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(if (visible) 550 else 0, easing = FastOutSlowInEasing),
+        label = "SearchTopAppBarAlpha",
+    )
+    Box {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (blurBackdrop != null) {
+                        Modifier.defaultBlurEffect(blurBackdrop)
+                    } else {
+                        Modifier.background(colorScheme.surface)
+                    }
+                )
+        )
+        Box(modifier = modifier) {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = topAppBarAlpha }
+            ) {
+                content()
+            }
+        }
+    }
+}
+
 internal fun Modifier.deferredTopPadding(top: () -> Dp): Modifier = layout { measurable, constraints ->
     val topPx = (top().value * density).toInt().coerceAtLeast(0)
     val placeable = measurable.measure(
@@ -426,7 +478,7 @@ internal fun Modifier.deferredTopPadding(top: () -> Dp): Modifier = layout { mea
                 Constraints.Infinity
             } else {
                 (constraints.maxHeight - topPx).coerceAtLeast(0)
-            }
+            },
         )
     )
     val width = constraints.constrainWidth(placeable.width)

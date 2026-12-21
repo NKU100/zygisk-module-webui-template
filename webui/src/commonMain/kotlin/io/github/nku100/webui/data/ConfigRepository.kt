@@ -27,11 +27,5 @@ class ConfigRepository(
 
     companion object {
         private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
-
-        suspend fun load(): ModuleConfig = ConfigRepository(PlatformFileStore).load()
-
-        suspend fun save(config: ModuleConfig) {
-            ConfigRepository(PlatformFileStore).save(config)
-        }
     }
 }

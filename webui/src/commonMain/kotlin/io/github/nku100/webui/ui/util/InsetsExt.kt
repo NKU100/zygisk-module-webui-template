@@ -52,8 +52,8 @@ fun Modifier.topBarModifier(
 /**
  * Modifier that only applies wasmJs status bar top padding (no blur effect).
  *
- * Used by pages where TopAppBar is wrapped in [SearchStatus.TopAppBarAnim] (AppsPage, LogsPage),
- * since blur is handled by TopAppBarAnim itself.
+ * Used by pages where TopAppBar is wrapped in [SearchTopBarAnim] (AppsPage, LogsPage),
+ * since blur is handled by SearchTopBarAnim itself.
  */
 @Composable
 fun Modifier.topBarInsetsPadding(): Modifier {

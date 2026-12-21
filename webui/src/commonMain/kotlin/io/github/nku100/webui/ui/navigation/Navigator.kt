@@ -41,8 +41,10 @@ class Navigator(
         backStack.addAll(keys)
     }
 
-    fun pop() {
-        backStack.removeLastOrNull()
+    fun pop(): Boolean {
+        if (backStack.size <= 1) return false
+        backStack.removeAt(backStack.lastIndex)
+        return true
     }
 
     fun popUntil(predicate: (NavKey) -> Boolean) {
@@ -78,6 +80,8 @@ class Navigator(
     fun backStackSize(): Int {
         return backStack.size
     }
+
+    fun canPop(): Boolean = backStack.size > 1
 
     private fun ensureChannel(key: String): MutableSharedFlow<Any> {
         return resultBus.getOrPut(key) { MutableSharedFlow(replay = 1, extraBufferCapacity = 0) }
