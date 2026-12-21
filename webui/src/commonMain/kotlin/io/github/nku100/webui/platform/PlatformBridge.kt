@@ -20,8 +20,7 @@ data class PackageInfo(
 )
 
 /**
- * Whether the current platform is Android (vs wasmJs / browser).
- * Used to conditionally show platform-specific UI (e.g. Blur, FloatingBottomBar).
+ * Whether the current platform is the Android APK rather than the KernelSU WebView.
  */
 expect val isAndroidPlatform: Boolean
 
@@ -38,16 +37,9 @@ expect val platformKind: PlatformKind
 expect fun preparePlatformHost(): HostSupport
 
 /**
- * Whether the platform API is available for saving config / executing commands.
- * - Android: always true (runs as Zygisk module WebUI with root)
- * - wasmJs: true only if window.ksu is available
- */
-expect fun hasPlatformApi(): Boolean
-
-/**
  * Open a URL in the platform's default browser/handler.
  * - Android: uses Intent.ACTION_VIEW
- * - wasmJs: creates a temporary <a> element to avoid WebView blocking window.open()
+ * - wasmJs: invokes Android activity start through ksu.exec
  */
 expect fun openUrl(url: String)
 

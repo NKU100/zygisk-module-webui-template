@@ -16,8 +16,6 @@ actual val platformKind: PlatformKind = PlatformKind.ANDROID
 
 actual fun preparePlatformHost(): HostSupport = HostSupport.Supported
 
-actual fun hasPlatformApi(): Boolean = true
-
 actual fun openUrl(url: String) {
     val context = PlatformBridge.appContext ?: return
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

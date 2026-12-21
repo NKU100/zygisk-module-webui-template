@@ -103,9 +103,6 @@ private external fun getStdout(result: JsAny): String
 @JsFun("(result) => result.stderr")
 private external fun getStderr(result: JsAny): String
 
-@JsFun("() => typeof window !== 'undefined' && typeof window.ksu !== 'undefined' && window.ksu != null")
-private external fun hasKsuApiJs(): Boolean
-
 @JsFun("""(url) => {
     if (typeof window.ksu !== 'undefined' && window.ksu.exec) {
         if (window.ksu.toast) window.ksu.toast('Redirecting to ' + url);
@@ -160,8 +157,6 @@ actual fun preparePlatformHost(): HostSupport {
     }
     return support
 }
-
-actual fun hasPlatformApi(): Boolean = hasKsuApiJs()
 
 actual fun openUrl(url: String) = openUrlJs(url)
 
