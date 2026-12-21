@@ -12,7 +12,9 @@ import java.util.concurrent.TimeUnit
 
 actual val isAndroidPlatform: Boolean = true
 
-actual fun hasPlatformApi(): Boolean = true
+actual val platformKind: PlatformKind = PlatformKind.ANDROID
+
+actual fun preparePlatformHost(): HostSupport = HostSupport.Supported
 
 actual fun openUrl(url: String) {
     val context = PlatformBridge.appContext ?: return
@@ -75,16 +77,35 @@ actual object PlatformBridge {
     }
 
     actual suspend fun readFile(path: String): String = withContext(Dispatchers.IO) {
-        try {
-            val result = exec("cat ${shellEscape(path)}")
-            if (result.errno == 0) result.stdout else ""
-        } catch (_: Exception) { "" }
+        val result = exec("cat ${shellEscape(path)}")
+        if (result.errno != 0) {
+            throw IllegalStateException(
+                "Failed to read $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
+            )
+        }
+        result.stdout
+    }
+
+    actual suspend fun fileExists(path: String): Boolean = withContext(Dispatchers.IO) {
+        val result = exec("test -e ${shellEscape(path)}")
+        when (result.errno) {
+            0 -> true
+            1 -> false
+            else -> throw IllegalStateException(
+                "Failed to check $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
+            )
+        }
     }
 
     actual suspend fun writeFile(path: String, content: String) {
         withContext(Dispatchers.IO) {
             val escaped = content.replace("'", "'\\''")
-            exec("echo '${escaped}' > ${shellEscape(path)}")
+            val result = exec("printf '%s' '${escaped}' > ${shellEscape(path)}")
+            if (result.errno != 0) {
+                throw IllegalStateException(
+                    "Failed to write $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
+                )
+            }
         }
     }
 }

@@ -4,79 +4,66 @@ Repository guidance for coding agents working in this project.
 
 ## Project Overview
 
-Zygisk module template with Compose Multiplatform WebUI. Two deployment targets:
-- **KernelSU**: WebUI renders in the KSU manager's WebView (`webroot/` in module zip)
-- **Magisk**: Standalone Android APK (`webui-app`) since Magisk lacks WebUI support
+Zygisk module template with a Compose Multiplatform WebUI and two deployment targets:
+
+- **KernelSU**: KernelSU v3.3.2+ WebView renders packaged `webroot/` assets from the module ZIP.
+- **Magisk**: standalone Android APK (`webui-app`) provides the same UI through native Android and root-shell code.
+
+The KernelSU WebView path uses only raw `window.ksu` APIs: `exec`, `toast`, `enableEdgeToEdge`, `pm()` v1, `io()` v1, and `ksu://icon/`. It has no legacy API fallback, mock mode, browser preview, development-server workflow, or standalone host target.
 
 ## Documentation Lifecycle
 
-- Keep durable design decisions in `docs/superpowers/specs/` or the relevant user-facing documentation.
+- Keep durable design decisions in `docs/superpowers/specs/` or relevant user-facing documentation.
 - Treat files under `docs/superpowers/plans/` as temporary execution plans; do not commit them.
-- If a plan contains a decision that will remain useful after the task, extract that decision into a spec or user-facing documentation before committing.
+- If a plan contains a decision that remains useful after the task, extract it into a spec or user-facing documentation before committing.
 - Before committing, inspect the staged file list and remove session notes, temporary plans, and other process artifacts.
 
 ## Build Commands
 
 ```bash
-# Full module zip (includes native libs + WebUI) → module/release/
+# Full module ZIP (native libraries + WebUI) → module/release/
 ./gradlew :module:zipRelease
 
-# WebUI Wasm production build
+# Production WebUI Wasm assets
 ./gradlew :webui:buildWebUI
 
-# Focused common tests on the JVM (no emulator or browser required)
+# Common tests on the host JVM (no emulator or browser required)
 ./gradlew :webui:testAndroidHostTest
 
-# Browser dev server (http://localhost:8080, mock data when window.ksu unavailable)
-./gradlew :webui:wasmJsBrowserDevelopmentRun
-
 # Install to device
-./gradlew :module:installKsuRelease    # KernelSU
-./gradlew :module:installMagiskRelease  # Magisk
-./gradlew :webui:install               # Replace webroot/ in the installed module
-./gradlew :webui-app:installDebug       # Standalone APK
+./gradlew :module:installKsuRelease    # KernelSU module
+./gradlew :module:installMagiskRelease # Magisk module
+./gradlew :webui:install               # Replace webroot/ in installed module
+./gradlew :webui-app:installDebug      # Standalone Android APK
 
 # CI release (module ZIP and update metadata for a GitHub origin)
 ./gradlew :module:ciRelease
 ```
 
-Before editing, read this guide and the relevant README, build files, and scripts. If a module or Gradle task is unfamiliar, inspect `./gradlew projects` and `./gradlew tasks --all` instead of guessing task or package names. Keep edits within the requested scope. Because this is a template, prioritize reusable infrastructure and representative sample flows over exhaustive tests for placeholder domain logic.
+Before editing, read this guide plus the relevant README, Gradle files, and scripts. If a module or Gradle task is unfamiliar, inspect `./gradlew projects` and `./gradlew tasks --all` instead of guessing names. Keep edits within the requested scope. Because this is a template, prioritize reusable infrastructure and representative sample flows over exhaustive tests for placeholder domain logic.
 
-Focused `commonTest` logic tests run on the Android host JVM with
-`:webui:testAndroidHostTest`. Browser-based `wasmJsTest` still requires a local
-Chrome installation. Choose UI verification based on the changed path: use
-browser preview when browser behavior is the target; use an Android device or
-AVD for Android APIs, WebView integration, permissions, or platform bridges.
+`commonTest` logic tests run on the Android host JVM with `:webui:testAndroidHostTest`.
 
 ## Verification Workflow
 
-Run the narrowest relevant build and tests first. Inspect the resulting artifact
-and install it on the target when feasible. For embedded WebUI, a successful
-build or browser preview alone does not verify KernelSU manager integration;
-test the packaged assets in the intended Android host when practical.
+Choose verification by the changed path:
 
-```bash
-# Build and install both targets to device
-./gradlew :webui-app:installDebug :webui:install
+- **Android APK / Magisk path**: use a rooted Magisk AVD (or physical device) and verify the built APK.
+- **KernelSU WebView path**: verify packaged `webroot/` assets in KernelSU manager v3.3.2+ on a physical device.
+- **Browser preview**: not a supported target or verification path.
 
-# Launch Android side (<moduleApplicationId> from module.gradle.kts)
-adb shell am start -n <moduleApplicationId>/io.github.nku100.webui.MainActivity
+Run the narrowest relevant build and tests first, then install the resulting artifact on the appropriate target when feasible. A successful compile or host test does not prove WebView integration.
 
-# Launch wasmJs side (requires root + KsuWebUIStandalone; <moduleId> and <moduleName> from module.gradle.kts)
-adb shell am start -n io.github.a13e300.ksuwebui/.WebUIActivity \
-  --es id <moduleId> --es name "<moduleName>"
-```
+For KernelSU WebView checks, confirm:
 
-The emulator must be rooted (Magisk) for full wasmJs testing. Root AVD
-instructions, app-level root grants, and staged-module reboot guidance are in
-`.agents/skills/root-avd/SKILL.md`.
+- Host capability gate and `enableEdgeToEdge(true)`
+- Packaged asset responses and zero JavaScript exceptions
+- First-tap search IME focus, Chinese composition, clear-button focus retention, and editable dialogs
+- Back priority and search overlay behavior over the floating bottom bar
+- Config, `module.prop`, and log access through `ksu.io()`
+- Application inventory and icons through `ksu.pm()` and `ksu://icon/`
 
-For WebView tests, verify asset responses, JavaScript errors, and a screenshot of
-the rendered screen; HTTP 200 responses alone do not prove the UI rendered.
-Filter device logs to the relevant process and time window. When they affect the
-result, record the Android API, ABI, system-image type, page size, root
-implementation, and WebView version. Report environment limitations separately
-from application failures.
+Filter device logs to the relevant process and time window. When environment details affect the result, record Android API, ABI, system-image type, page size, root implementation, KernelSU version, and WebView version. Root AVD setup and staged-module guidance are in `.agents/skills/root-avd/SKILL.md`.
 
 ## Architecture
 
@@ -84,65 +71,77 @@ from application failures.
 
 | Project | Role |
 |---------|------|
-| `:module` | Zygisk native C++ module + Magisk/KSU packaging. CMake builds `lib<moduleLibName>.so` from `zygisk_module.cpp`. Shell scripts handle install/verify. |
-| `:webui` | Kotlin Multiplatform library — the main codebase. Targets: **wasmJs** and **androidLibrary**. |
-| `:webui-app` | Minimal Android APK hosting `:webui` for Magisk users. |
+| `:module` | Zygisk native C++ module plus Magisk and KernelSU packaging. CMake builds `lib<moduleLibName>.so`; shell scripts handle install and verification. |
+| `:webui` | Kotlin Multiplatform UI library targeting `wasmJs` and `androidLibrary`. |
+| `:webui-app` | Minimal Android activity hosting `:webui` with native Android context and toast support. |
 
-### External Build Dependencies
+### Platform Abstraction
 
-The native module links the Android NDK's static libc++ for every configured ABI. UI dependencies are resolved from Maven repositories.
+`commonMain` declares contracts in `platform/`; `androidMain` and `wasmJsMain` provide actual implementations:
 
-### Platform Abstraction (expect/actual)
+| expect | Android APK | wasmJs / KernelSU WebView |
+|--------|-------------|---------------------------|
+| `PlatformBridge` | Root shell, native PackageManager, file I/O through root shell | Raw `window.ksu.exec`, `toast`, `pm()` v1, `io()` v1 with 64 KiB Base64 chunks |
+| `preparePlatformHost` | Always supported | Validates `exec`, `toast`, `enableEdgeToEdge`, `pm().version()`, `io().version()` before enabling edge-to-edge and creating the viewport |
+| `PlatformInsets` | Compose `WindowInsets` | Observes `--safe-area-inset-top/bottom` through root style mutations and resize events |
+| `PlatformBackDispatcher` | Single root `NavigationBackHandler` | `location.hash` history guards sized to pending back depth, with one hashchange dispatcher |
+| `AppIconImage` | `AppIconLoader` plus LRU hardware-bitmap cache | `ksu://icon/<packageName>` with Skia decode and letter fallback |
+| `InteractiveHighlight` | AGSL `RuntimeShader` and `RenderEffect` | SkSL `RuntimeShaderBuilder` and `ImageFilter` |
+| `TextInputBridge` | Native `TextField`; primer and clear guard are no-ops | DOM primer, clear focus guard, composition tracking, and positioned `<input>` / `<textarea>` dialog overlay |
 
-`commonMain` declares `expect` interfaces; `androidMain` and `wasmJsMain` provide `actual` implementations:
+Add platform-specific behavior by declaring the `expect` contract in `commonMain` first, implementing both actuals, and keeping business rules outside `expect/actual`.
 
-| expect | Android | wasmJs |
-|--------|---------|--------|
-| `PlatformBridge` | Root shell via `Runtime.exec()` | KernelSU JS API v3.0.2 via `@JsFun` |
-| `PlatformBackHandler` | Android `BackHandler` | Hash guard interception |
-| `BrowserHistorySync` | No-op | 5-layer hash guard for WebView back nav |
-| `AppIconImage` | `AppIconLoader` + LRU cache (Hardware Bitmap) | `ksu://icon/<pkg>` URI + Skia decode |
-| `InteractiveHighlight` | AGSL `RuntimeShader` + `RenderEffect` | SkSL `RuntimeShaderBuilder` + `ImageFilter` |
+### Data and State
 
-When adding new platform-specific code, always create the `expect` declaration in `commonMain/platform/` first, then implement both `actual` variants.
-
-### Data Flow
-
-`ModuleConfig` (kotlinx.serialization) → JSON at `/data/adb/<moduleId>/config.json` → read by native C++ via companion IPC (`OP_READ_CONFIG`). Config metadata is in `module.gradle.kts` (module ID, name, author, ABIs).
+- `AppContainer` constructs repositories, controllers, and `PackageActions` once for the application.
+- `AppViewModel` owns the container, starts loads, and synchronizes target packages from `ModuleController` into `AppsController`.
+- `FileStore`, `CommandRunner`, and `PackageInventory` isolate platform access for host tests.
+- `ConfigRepository` preserves `ModuleConfig` JSON fields and defaults at `/data/adb/<moduleId>/config.json`.
+- `ModuleRepository` reads runtime metadata from `module.prop` and rewrites stable/beta `updateJson` URLs.
+- `LogRepository` reads and clears `/data/adb/<moduleId>/module.log`; parsing and filtering remain pure common code.
+- `PackageActions` validates package names and builds quoted launch, force-stop, and restart commands.
+- Controllers apply optimistic config/channel updates, roll back on write failure, and report failures through toast.
+- `ModuleConfig` flows to native C++ via companion IPC (`OP_READ_CONFIG`); module metadata comes from `module.gradle.kts`.
 
 ### UI Architecture
 
-- **ViewModel**: `MainViewModel` with `StateFlow<MainUiState>`, lifecycle-viewmodel 2.11.0
-- **Navigation**: JetBrains Navigation 3 with `Route` sealed interface (`Main`, `About`, `AppProfile(packageName)`)
-- **Pager**: Custom `MainPagerState` (ported from KernelSU) with `isNavigating` guard for cross-tab animation
-- **4 tabs**: Home, Apps, Logs, Settings (`BottomTab` enum)
-- **i18n**: Compose Resources, English + Chinese (Simplified) in `composeResources/values/`
+- **Entry**: `ui/App.kt` creates `AppViewModel`, owns `MainPagerState`, `ShellBackState`, and the two hoisted `SearchPanelState` instances.
+- **Navigation**: JetBrains Navigation 3 with `Route.Main`, `Route.About`, `Route.ThemeSettings`, and `Route.AppProfile(packageName)`.
+- **Shell**: `ui/shell/AppShell.kt` owns the explicit four-tab Pager layout, bottom bar, and fixed `AppsSearchOverlay` / `LogsSearchOverlay` slots above the main Scaffold.
+- **Tabs**: Home, Apps, Logs, and Settings (`BottomTab` enum). `PlaceholderPage` and per-page back handlers are intentionally absent.
+- **Search**: `SearchPanelState` owns animation phase and anchor offset; `SearchDomainState` owns query and result status. Query and results stay intact during collapse and clear only when the collapse animation settles.
+- **Bottom bar**: hidden whenever the active tab's search panel is not `Collapsed`; it never applies IME inset padding, so it cannot rise above the keyboard. Overlays are composed after the main Scaffold and draw above the bar.
+- **Back**: `resolveBack` uses fixed priority `HideIme`, `PopRoute`, `CollapseSearch`, `GoHome`, `Exit`. Android handles routes through `NavDisplay` and shell state through the root dispatcher; wasmJs uses one history adapter.
+- **Text input**: pages call semantic bridge composables. Only the wasmJs actual creates DOM nodes or handles Android WebView focus/composition quirks.
+- **Theme and i18n**: Compose Resources provide English and Simplified Chinese. Theme mode, Monet colors, page scale, blur effects, floating bottom bar, and navigation badge map to `ModuleConfig`.
+
+### wasmJs Conventions
+
+- Use only KernelSU v3.3.2+ APIs. Do not reintroduce top-level legacy package APIs, shell-based file fallbacks, browser mocks, or standalone host support.
+- Keep raw JS interop thin: JSON normalization, Base64 chunking, and error handling belong in testable common contracts.
+- `Date.now()` at high frequency causes wasmJs hangs; use `kotlin.time.TimeSource.Monotonic` plus `@JsFun` for timestamps.
+- `fastFirstOrNull`, `fastRoundToInt`, and `fastCoerceIn` are unavailable in wasmJs; use stdlib equivalents.
+- Be careful with `@JsFun` string escaping across Kotlin, JavaScript, and shell layers. Simple quoting and direct raw objects are safer than layered escaping.
+- `PREFER_PROJECT` in `settings.gradle.kts` is required because the Kotlin/Wasm plugin adds a Node distribution repository.
+- CJK font loading is gated before rendering to avoid a tofu flash.
 
 ## Key Conventions
 
 ### Gradle
 
-- **Configuration cache is enabled.** Resolve `rootProject.extra` values into plain local values during configuration. Supply task inputs through task properties or providers so task actions can run without capturing a Gradle project or script instance.
-- `settings.gradle.kts` and the root `build.gradle.kts` both apply `module.gradle.kts`. Settings reads the module ID for `rootProject.name`. Subprojects read module metadata from the root project's extras.
+- Configuration cache is enabled. Resolve `rootProject.extra` values into plain local values during configuration. Supply task inputs through task properties or providers so task actions do not capture a Gradle project or script instance.
+- `settings.gradle.kts` and root `build.gradle.kts` both apply `module.gradle.kts`. Settings reads the module ID for `rootProject.name`; subprojects read metadata from root extras.
+- `webui/build.gradle.kts` generates only compile-time `ModuleInfo` constants. Module name, version, and author come from `module.prop` at runtime.
 
 ### Native Build (C++)
 
-- CMake 3.22.1+, C++20, **no RTTI, no exceptions, hidden visibility**
-- ccache enabled for faster rebuilds
-- yyjson used for JSON parsing in C++
+- CMake 3.22.1+, C++20, no RTTI, no exceptions, hidden visibility
+- ccache enabled
+- yyjson used for JSON parsing
 
-### Shell Scripts & Token Replacement
+### Shell Scripts and Token Replacement
 
-`module/build.gradle.kts` uses Ant `ReplaceTokens` for `@TOKEN@` placeholders in the shell scripts and Gradle `expand` for `${...}` placeholders in `module.prop`. Packaging adds per-file `.sha256` sidecars inside the module ZIP. `:module:ciRelease` writes `module/release/update.json` for a GitHub origin, with the version, version code, ZIP URL, and changelog URL.
-
-### wasmJs Development
-
-- Browser preview uses mock data when `window.ksu` is undefined (dev mode)
-- CJK font (~969 KB WOFF2) loaded via Compose Resources with `fontsReady` gate to prevent tofu flash
-- `Date.now()` at high frequency causes wasmJs hangs — use `kotlin.time.TimeSource.Monotonic` + `@JsFun` for timestamps
-- `fastFirstOrNull`/`fastRoundToInt`/`fastCoerceIn` are not available in wasmJs — use stdlib equivalents
-- **`@JsFun` JS string escaping**: Kotlin string escape → JS string escape → shell escape三层嵌套极易出错。简单方案优于精巧方案（URL 不加 shell 引号比多层转义安全）
-- `PREFER_PROJECT` in `settings.gradle.kts` is required — Kotlin/Wasm plugin dynamically adds `nodejs.org/dist` repository, which `PREFER_SETTINGS` blocks
+`module/build.gradle.kts` uses Ant `ReplaceTokens` for `@TOKEN@` placeholders in shell scripts and Gradle `expand` for `${...}` placeholders in `module.prop`. Packaging adds per-file `.sha256` sidecars inside the module ZIP. `:module:ciRelease` writes `module/release/update.json` for a GitHub origin with version, version code, ZIP URL, and changelog URL.
 
 ### External Libraries
 
@@ -153,4 +152,4 @@ When adding new platform-specific code, always create the `expect` declaration i
 
 ## Version Pinning
 
-See `gradle/libs.versions.toml` for plugin and library version pins, `gradle/wrapper/gradle-wrapper.properties` for the Gradle version, and root `build.gradle.kts` for Android SDK, build tools, and NDK versions. `webui-app` uses a manifest override for Miuix Blur's API 33 requirement while retaining the template's minSdk 26.
+See `gradle/libs.versions.toml` for plugin and library versions, `gradle/wrapper/gradle-wrapper.properties` for Gradle, and root `build.gradle.kts` for Android SDK, build tools, and NDK. `webui-app` uses a manifest override for Miuix Blur's API 33 requirement while retaining the template's minSdk 26.

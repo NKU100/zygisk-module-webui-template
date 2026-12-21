@@ -1,35 +1,13 @@
 package io.github.nku100.webui.ui.screen.logs
 
-import androidx.compose.runtime.Immutable
-import io.github.nku100.webui.ui.component.SearchStatus
+import io.github.nku100.webui.app.LogsState
 
-@Immutable
-data class LogLine(
-    val level: LogLevel,
-    val tag: String,
-    val message: String,
-    val raw: String,
-    val timestamp: String? = null,
-    val pid: String? = null,
-    val tid: String? = null,
-)
-
-enum class LogLevel { VERBOSE, DEBUG, INFO, WARN, ERROR, FATAL, UNKNOWN }
-
-@Immutable
-data class LogsUiState(
-    val lines: List<LogLine> = emptyList(),
-    val visibleLines: List<LogLine> = emptyList(),
-    val isLoading: Boolean = false,
-    val isRefreshing: Boolean = false,
-    val searchStatus: SearchStatus = SearchStatus(label = "Search logs…"),
-    val selectedLevel: LogLevel? = null,
-    val errorMessage: String? = null,
-)
+typealias LogsUiState = LogsState
 
 data class LogsActions(
     val onRefresh: () -> Unit = {},
     val onClear: () -> Unit = {},
-    val onSearchStatusChange: (SearchStatus) -> Unit = {},
+    val onQueryChanged: (String) -> Unit = {},
     val onSelectLevel: (LogLevel?) -> Unit = {},
+    val onClearSearch: () -> Unit = {},
 )

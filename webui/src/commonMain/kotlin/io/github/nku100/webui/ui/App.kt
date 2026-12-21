@@ -3,25 +3,34 @@ package io.github.nku100.webui.ui
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.nku100.webui.platform.BrowserHistorySync
-import io.github.nku100.webui.platform.PlatformBridge
-import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.nku100.webui.app.AppViewModel
+import io.github.nku100.webui.app.BackAction
+import io.github.nku100.webui.app.BackSnapshot
+import io.github.nku100.webui.app.canHandleBack
+import io.github.nku100.webui.app.pendingBackDepth
+import io.github.nku100.webui.app.resolveBack
+import io.github.nku100.webui.platform.PlatformBackDispatcher
+import io.github.nku100.webui.platform.PlatformKind
+import io.github.nku100.webui.platform.navigationBarBottomPadding
+import io.github.nku100.webui.platform.platformKind
+import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.navigation.LocalNavigator
 import io.github.nku100.webui.ui.navigation.Route
 import io.github.nku100.webui.ui.navigation.rememberNavigator
-import io.github.nku100.webui.ui.screen.MainScreen
-import io.github.nku100.webui.ui.screen.MainPagerState
-import io.github.nku100.webui.ui.screen.MainViewModel
+import io.github.nku100.webui.ui.screen.BottomTab
 import io.github.nku100.webui.ui.screen.apps.AppProfileActions
 import io.github.nku100.webui.ui.screen.apps.AppProfilePage
 import io.github.nku100.webui.ui.screen.apps.AppProfileUiState
@@ -29,35 +38,79 @@ import io.github.nku100.webui.ui.screen.settings.AboutPage
 import io.github.nku100.webui.ui.screen.settings.ThemeSettingsActions
 import io.github.nku100.webui.ui.screen.settings.ThemeSettingsPage
 import io.github.nku100.webui.ui.screen.settings.ThemeSettingsUiState
+import io.github.nku100.webui.ui.shell.AppShell
+import io.github.nku100.webui.ui.shell.ShellBackState
 import io.github.nku100.webui.ui.theme.AppTheme
+import io.github.nku100.webui.ui.theme.ThemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * Root App composable. Uses Navigation 3 NavDisplay for screen-level navigation.
- * AppTheme wraps the entire NavDisplay so all pages share the same theme.
- * Data loading and business logic are handled by MainViewModel.
- */
 @Composable
 fun App() {
-    val viewModel = viewModel { MainViewModel() }
-    val uiState by viewModel.uiState.collectAsState()
-    val navigator = rememberNavigator(Route.Main)
-    val mainPagerStateHolder = remember { mutableStateOf<MainPagerState?>(null) }
+    val viewModel = viewModel { AppViewModel() }
+    val container = viewModel.container
+    val moduleState by container.moduleController.state.collectAsState()
+    val appsState by container.appsController.state.collectAsState()
+    val logsState by container.logsController.state.collectAsState()
 
+    val navigator = rememberNavigator(Route.Main)
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { BottomTab.entries.size })
+    val mainPagerState = io.github.nku100.webui.ui.screen.rememberMainPagerState(pagerState, scope)
+    val shellBackState = remember { ShellBackState(mainPagerState.selectedPage) }
+    val appsSearchPanel = remember { SearchPanelState() }
+    val logsSearchPanel = remember { SearchPanelState() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(pagerState.currentPage) {
+        mainPagerState.syncPage()
+    }
+
+    fun performBack() {
+        val snapshot = BackSnapshot(
+            routeDepth = navigator.backStackSize(),
+            selectedTab = shellBackState.selectedTab,
+            searchOpen = shellBackState.searchOpen,
+        )
+        when (resolveBack(snapshot)) {
+            BackAction.HideIme -> keyboardController?.hide()
+            BackAction.PopRoute -> navigator.pop()
+            BackAction.CollapseSearch -> shellBackState.collapseActiveSearch()
+            BackAction.GoHome -> shellBackState.goHome()
+            BackAction.Exit -> Unit
+        }
+    }
+
+    val backSnapshot = BackSnapshot(
+        routeDepth = navigator.backStackSize(),
+        selectedTab = shellBackState.selectedTab,
+        searchOpen = shellBackState.searchOpen,
+    )
+    val dispatcherEnabled = when (platformKind) {
+        PlatformKind.ANDROID ->
+            backSnapshot.routeDepth == 1 &&
+                (backSnapshot.searchOpen || backSnapshot.selectedTab != BottomTab.HOME.ordinal)
+        PlatformKind.KERNELSU_WEBVIEW -> canHandleBack(backSnapshot)
+    }
+    val backDepth = pendingBackDepth(backSnapshot)
+    PlatformBackDispatcher(
+        enabled = dispatcherEnabled,
+        backDepth = backDepth,
+        onBack = { performBack() },
+    )
+
+    val config = moduleState.config
     AppTheme(
-        themeMode = uiState.themeMode,
-        enableMonet = uiState.config.enableMonet,
-        pageScale = uiState.config.pageScale,
+        themeMode = moduleState.themeMode,
+        enableMonet = config.enableMonet,
+        pageScale = config.pageScale,
     ) {
         CompositionLocalProvider(LocalNavigator provides navigator) {
-            // Must be at App level so it survives route navigation (MainScreen unmounts on push)
-            BrowserHistorySync(navigator = navigator, mainPagerState = mainPagerStateHolder.value)
-
             NavDisplay(
                 backStack = navigator.backStack,
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                 ),
-                onBack = { navigator.pop() },
+                onBack = { performBack() },
                 transitionSpec = {
                     slideInHorizontally(initialOffsetX = { it }) togetherWith
                         slideOutHorizontally(targetOffsetX = { -it })
@@ -72,80 +125,83 @@ fun App() {
                 },
                 entryProvider = entryProvider {
                     entry<Route.Main> {
-                        MainScreen(viewModel, uiState, onPagerStateReady = { mainPagerStateHolder.value = it })
+                        AppShell(
+                            moduleState = moduleState,
+                            appsState = appsState,
+                            logsState = logsState,
+                            moduleController = container.moduleController,
+                            appsController = container.appsController,
+                            logsController = container.logsController,
+                            pagerState = pagerState,
+                            mainPagerState = mainPagerState,
+                            appsSearchPanel = appsSearchPanel,
+                            logsSearchPanel = logsSearchPanel,
+                            shellBackState = shellBackState,
+                        )
                     }
                     entry<Route.About> {
                         AboutPage(
-                            bottomPadding = io.github.nku100.webui.platform.navigationBarBottomPadding(),
+                            bottomPadding = navigationBarBottomPadding(),
                             onBack = { navigator.pop() },
-                            moduleAuthor = uiState.moduleAuthor,
-                            enableBlur = uiState.config.enableBlur,
+                            moduleAuthor = moduleState.moduleMetadata.author,
+                            enableBlur = config.enableBlur,
                         )
                     }
                     entry<Route.ThemeSettings> {
                         ThemeSettingsPage(
-                            uiState = ThemeSettingsUiState.fromConfig(uiState.config),
+                            uiState = ThemeSettingsUiState.fromConfig(config),
                             actions = ThemeSettingsActions(
                                 onBack = { navigator.pop() },
-                                onThemeModeChange = viewModel::setThemeMode,
-                                onEnableMonetChange = viewModel::setEnableMonet,
-                                onEnableBlurChange = viewModel::setEnableBlur,
-                                onEnableFloatingBottomBarChange = viewModel::setEnableFloatingBottomBar,
-                                onEnableFloatingBottomBarBlurChange = viewModel::setEnableFloatingBottomBarBlur,
-                                onNavigationBadgeChange = viewModel::setNavigationBadgeEnabled,
-                                onPageScaleChange = viewModel::setPageScale,
+                                onThemeModeChange = container.moduleController::setThemeMode,
+                                onEnableMonetChange = container.moduleController::setEnableMonet,
+                                onEnableBlurChange = container.moduleController::setEnableBlur,
+                                onEnableFloatingBottomBarChange =
+                                    container.moduleController::setEnableFloatingBottomBar,
+                                onEnableFloatingBottomBarBlurChange =
+                                    container.moduleController::setEnableFloatingBottomBarBlur,
+                                onNavigationBadgeChange =
+                                    container.moduleController::setNavigationBadgeEnabled,
+                                onPageScaleChange = container.moduleController::setPageScale,
                             ),
-                            bottomPadding = io.github.nku100.webui.platform.navigationBarBottomPadding(),
-                            enableBlur = uiState.config.enableBlur,
+                            bottomPadding = navigationBarBottomPadding(),
+                            enableBlur = config.enableBlur,
                         )
                     }
                     entry<Route.AppProfile> { key ->
-                        val pkg = uiState.packages.find { it.packageName == key.packageName }
+                        val packageInfo = appsState.packages
+                            .firstOrNull { it.packageName == key.packageName }
                             ?: return@entry
-                        val scope = androidx.compose.runtime.rememberCoroutineScope()
                         AppProfilePage(
                             state = AppProfileUiState(
-                                packageInfo = pkg,
-                                settings = viewModel.getPackageSettings(key.packageName),
-                                isTargeted = uiState.config.targetPackages.contains(key.packageName),
+                                packageInfo = packageInfo,
+                                settings = container.moduleController.packageSettings(key.packageName),
+                                isTargeted = moduleState.config.targetPackages.contains(key.packageName),
                             ),
                             actions = AppProfileActions(
                                 onBack = { navigator.pop() },
                                 onSaveSettings = { settings ->
-                                    viewModel.savePackageSettings(key.packageName, settings)
+                                    container.moduleController.savePackageSettings(
+                                        key.packageName,
+                                        settings,
+                                    )
                                 },
                                 onToggleTarget = { enabled ->
-                                    viewModel.toggleTargetPackage(key.packageName, enabled)
+                                    container.moduleController.toggleTargetPackage(
+                                        key.packageName,
+                                        enabled,
+                                    )
                                 },
-                                onLaunchApp = {
-                                    scope.launch {
-                                        val pkg = key.packageName.replace("'", "'\\''")
-                                        PlatformBridge.exec(
-                                            "cmd package resolve-activity --brief $pkg | tail -n 1 | xargs cmd activity start-activity -n"
-                                        )
-                                    }
-                                },
+                                onLaunchApp = { container.packageActions.launch(key.packageName) },
                                 onForceStopApp = {
-                                    scope.launch {
-                                        val pkg = key.packageName.replace("'", "'\\''")
-                                        PlatformBridge.exec("am force-stop $pkg")
-                                    }
+                                    container.packageActions.forceStop(key.packageName)
                                 },
-                                onRestartApp = {
-                                    scope.launch {
-                                        val pkg = key.packageName.replace("'", "'\\''")
-                                        PlatformBridge.exec("am force-stop $pkg")
-                                        PlatformBridge.exec(
-                                            "cmd package resolve-activity --brief $pkg | tail -n 1 | xargs cmd activity start-activity -n"
-                                        )
-                                    }
-                                },
+                                onRestartApp = { container.packageActions.restart(key.packageName) },
                             ),
-                            bottomPadding = io.github.nku100.webui.platform.navigationBarBottomPadding(),
-                            enableBlur = uiState.config.enableBlur,
+                            bottomPadding = navigationBarBottomPadding(),
+                            enableBlur = config.enableBlur,
                         )
                     }
-                }
+                },
             )
         }
     }

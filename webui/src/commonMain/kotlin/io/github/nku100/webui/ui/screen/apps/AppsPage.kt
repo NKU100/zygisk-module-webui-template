@@ -1,7 +1,4 @@
 package io.github.nku100.webui.ui.screen.apps
-import org.jetbrains.compose.resources.stringResource
-import io.github.nku100.webui.generated.resources.*
-
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
@@ -30,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,17 +42,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nku100.webui.app.AppsState
+import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.done
+import io.github.nku100.webui.generated.resources.more_options
+import io.github.nku100.webui.generated.resources.pull_to_refresh
+import io.github.nku100.webui.generated.resources.refreshing
+import io.github.nku100.webui.generated.resources.release_to_refresh
+import io.github.nku100.webui.generated.resources.root_list_failed
+import io.github.nku100.webui.generated.resources.root_retry_hint
+import io.github.nku100.webui.generated.resources.search_apps
+import io.github.nku100.webui.generated.resources.show_system_apps
+import io.github.nku100.webui.generated.resources.tab_apps
+import io.github.nku100.webui.generated.resources.targeted
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.ui.component.AppIconImage
-import io.github.nku100.webui.ui.component.SearchBox
-import io.github.nku100.webui.platform.isAndroidPlatform
-import io.github.nku100.webui.ui.component.SearchPager
-import io.github.nku100.webui.ui.component.SearchStatus
+import io.github.nku100.webui.ui.component.SearchAnchor
+import io.github.nku100.webui.ui.component.SearchPanelOverlay
+import io.github.nku100.webui.ui.component.SearchPanelPhase
+import io.github.nku100.webui.ui.component.SearchPanelState
+import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.StatusTag
-import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.RecompositionTracker
+import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
@@ -73,52 +83,36 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-@Immutable
-data class AppsUiState(
-    val packageListFailed: Boolean = false,
-    val packages: List<PackageInfo> = emptyList(),
-    val targetPackages: Set<String> = emptySet(),
-    val loading: Boolean = true,
-    val hasLoaded: Boolean = false,
-    val isRefreshing: Boolean = false,
-    val showSystemApps: Boolean = false,
-    val searchStatus: SearchStatus = SearchStatus(label = "Search apps..."),
-    val searchResults: List<PackageInfo> = emptyList(),
-)
-
 data class AppsActions(
-    val onToggleTarget: (packageName: String, enabled: Boolean) -> Unit,
     val onRefresh: () -> Unit = {},
     val onToggleShowSystemApps: () -> Unit = {},
-    val onSearchStatusChange: (SearchStatus) -> Unit = {},
-    val onNavigateToProfile: (packageName: String) -> Unit = {},
+    val onQueryChanged: (String) -> Unit = {},
+    val onClearSearch: () -> Unit = {},
+    val onNavigateToProfile: (String) -> Unit = {},
 )
 
 @Composable
 fun AppsPage(
-    state: AppsUiState,
+    state: AppsState,
     actions: AppsActions,
+    searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
-    val searchStatus = state.searchStatus
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
-
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
-
-    // Hoist these outside SearchBox lambda so they survive config changes (e.g. toggling target)
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val prevRefreshing = remember { booleanArrayOf(false) }
@@ -126,19 +120,15 @@ fun AppsPage(
         lazyListState.requestScrollToItem(0)
     }
     prevRefreshing[0] = state.isRefreshing
-
-    // displayPackages: list filtered by showSystemApps (for main list)
-    // Targeted apps are always shown even if showSystemApps=false, mirroring KSU's filterAndSort
-    val displayPackages by remember(state.packages, state.showSystemApps, state.targetPackages) {
-        derivedStateOf { filterDisplayPackages(state) }
-    }
-    // searchResults come from ViewModel (already filtered + resultStatus managed)
-    val searchResults = state.searchResults
+    val displayPackages = state.visiblePackages
+    val searchPanelCollapsed = searchPanel.phase == SearchPanelPhase.Collapsed ||
+        searchPanel.phase == SearchPanelPhase.Collapsing
 
     Scaffold(
         topBar = {
             Column {
-                searchStatus.TopAppBarAnim(
+                SearchTopBarAnim(
+                    visible = searchPanelCollapsed,
                     modifier = Modifier.topBarInsetsPadding(),
                     blurBackdrop = blurBackdrop,
                 ) {
@@ -165,7 +155,7 @@ fun AppsPage(
                                             index = 0,
                                         )
                                     }
-                                }
+                                },
                             )
                             IconButton(
                                 modifier = Modifier.padding(end = 16.dp),
@@ -197,10 +187,11 @@ fun AppsPage(
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        searchStatus.SearchBox(
-            onSearchStatusChange = actions.onSearchStatusChange,
+        SearchAnchor(
+            state = searchPanel,
+            label = stringResource(Res.string.search_apps),
             isActive = isActive,
-            searchBarTopPadding = dynamicTopPadding,
+            topPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 start = innerPadding.calculateStartPadding(layoutDirection),
@@ -276,28 +267,31 @@ fun AppsPage(
 
 @Composable
 fun AppsSearchOverlay(
-    state: AppsUiState,
+    state: AppsState,
     actions: AppsActions,
+    searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
     isActive: Boolean = true,
 ) {
-    val searchStatus = state.searchStatus
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
-    val displayPackages by remember(state.packages, state.showSystemApps, state.targetPackages) {
-        derivedStateOf { filterDisplayPackages(state) }
-    }
-    val searchResults = state.searchResults
-
-    searchStatus.SearchPager(
-        onSearchStatusChange = actions.onSearchStatusChange,
+    val displayPackages = state.visiblePackages
+    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    SearchPanelOverlay(
+        state = searchPanel,
+        label = stringResource(Res.string.search_apps),
+        query = state.search.query,
+        onQueryChange = actions.onQueryChanged,
+        resultStatus = state.search.resultStatus,
         isActive = isActive,
-        defaultResult = {
-            val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        onCancel = { searchPanel.collapse() },
+        defaultContent = {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().overScrollVertical(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .overScrollVertical(),
             ) {
                 item { Spacer(Modifier.height(6.dp)) }
                 items(displayPackages, key = { it.packageName }) { pkg ->
@@ -311,34 +305,28 @@ fun AppsSearchOverlay(
                 item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
             }
         },
-        searchBarTopPadding = dynamicTopPadding,
-    ) {
-        val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .overScrollVertical(),
-        ) {
-            item { Spacer(Modifier.height(6.dp)) }
-            items(searchResults, key = { it.packageName }) { pkg ->
-                val isTarget = state.targetPackages.contains(pkg.packageName)
-                AppItem(
-                    packageInfo = pkg,
-                    isTarget = isTarget,
-                    onClick = { actions.onNavigateToProfile(pkg.packageName) },
-                )
+        resultContent = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .overScrollVertical(),
+            ) {
+                item { Spacer(Modifier.height(6.dp)) }
+                items(state.searchResults, key = { it.packageName }) { pkg ->
+                    val isTarget = state.targetPackages.contains(pkg.packageName)
+                    AppItem(
+                        packageInfo = pkg,
+                        isTarget = isTarget,
+                        onClick = { actions.onNavigateToProfile(pkg.packageName) },
+                    )
+                }
+                item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
             }
-            item { Spacer(Modifier.height(maxOf(bottomPadding, imeBottomPadding))) }
-        }
-    }
+        },
+        onCloseCompleted = actions.onClearSearch,
+        topPadding = dynamicTopPadding,
+    )
 }
-
-private fun filterDisplayPackages(state: AppsUiState): List<PackageInfo> =
-    if (state.showSystemApps) {
-        state.packages
-    } else {
-        state.packages.filter { !it.isSystemApp || it.packageName in state.targetPackages }
-    }
 
 @Composable
 private fun AppItem(
@@ -359,16 +347,14 @@ private fun AppItem(
         insideMargin = PaddingValues(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // App icon
             AppIconImage(
-                    iconModel = packageInfo.iconModel,
-                    packageName = packageInfo.packageName,
-                    contentDescription = packageInfo.label,
-                    modifier = Modifier.padding(end = 10.dp),
-                    size = 48.dp,
-                )
+                iconModel = packageInfo.iconModel,
+                packageName = packageInfo.packageName,
+                contentDescription = packageInfo.label,
+                modifier = Modifier.padding(end = 10.dp),
+                size = 48.dp,
+            )
 
-            // Label + package name
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = packageInfo.label,
@@ -389,18 +375,20 @@ private fun AppItem(
                 )
             }
 
-            // Status tags
             if (isTarget) {
                 Column(
                     modifier = Modifier.padding(start = 16.dp),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    StatusTag(label = stringResource(Res.string.targeted), backgroundColor = bg, contentColor = fg)
+                    StatusTag(
+                        label = stringResource(Res.string.targeted),
+                        backgroundColor = bg,
+                        contentColor = fg,
+                    )
                 }
             }
 
-            // Arrow right
             val layoutDirection = LocalLayoutDirection.current
             Image(
                 modifier = Modifier

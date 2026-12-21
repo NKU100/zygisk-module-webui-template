@@ -83,16 +83,3 @@ fun EditableTextPreference(
         },
     )
 }
-
-@Composable
-internal expect fun EditableInputField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    singleLine: Boolean,
-    enabled: Boolean,
-    modifier: Modifier,
-)
-
-internal expect fun readEditableInputValue(fallback: String): String
-
-internal expect fun hideEditableInput()
