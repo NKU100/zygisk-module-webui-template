@@ -141,7 +141,7 @@ fun SearchAnchor(
             innerPadding = contentPadding,
         )
         if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
-            WebViewImeFocusPrimer(
+            SearchImeFocusPrimer(
                 active = phase == SearchPanelPhase.Collapsed,
                 onActivate = {
                     state.expand()
@@ -365,7 +365,7 @@ fun SearchQueryField(
                             .matchParentSize()
                             .padding(start = 8.dp, end = 16.dp),
                     ) {
-                        WebViewClearFocusGuard(
+                        SearchClearFocusGuard(
                             active = query.isNotEmpty() && expanded,
                             onClear = clearSearch,
                             modifier = Modifier.matchParentSize(),
