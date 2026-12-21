@@ -64,6 +64,7 @@ import io.github.nku100.webui.generated.resources.release_to_refresh
 import io.github.nku100.webui.generated.resources.search_logs
 import io.github.nku100.webui.generated.resources.tab_logs
 import io.github.nku100.webui.ui.component.SearchAnchor
+import io.github.nku100.webui.ui.component.OverlayBackHandler
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
@@ -149,6 +150,9 @@ fun LogsPage(
                     color = if (enableBlur) Color.Transparent else colorScheme.surface,
                     title = stringResource(Res.string.tab_logs),
                     actions = {
+                        OverlayBackHandler(enabled = showFilterPopup.value) {
+                            showFilterPopup.value = false
+                        }
                         OverlayListPopup(
                             show = showFilterPopup.value,
                             popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,

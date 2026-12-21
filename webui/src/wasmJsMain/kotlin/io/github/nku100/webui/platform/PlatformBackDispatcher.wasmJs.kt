@@ -4,10 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 
 @JsFun("""(fromDepth, toDepth) => {
     for (var i = fromDepth + 1; i <= toDepth; i++) {
@@ -65,27 +71,40 @@ actual fun PlatformBackDispatcher(
     backDepth: Int,
     onBack: () -> Unit,
 ) {
-    val currentOnBack by rememberUpdatedState(onBack)
+    val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current) {
+        "NavigationEventDispatcherOwner is required for WebView back handling"
+    }.navigationEventDispatcher
+    val input = remember(dispatcher) { DirectNavigationEventInput() }
     val currentEnabled by rememberUpdatedState(enabled)
     val currentBackDepth by rememberUpdatedState(backDepth)
     var hasGuards by remember { mutableStateOf(false) }
+    var lastTargetDepth by remember { mutableIntStateOf(0) }
+
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = enabled,
+        onBackCompleted = onBack,
+    )
 
     LaunchedEffect(enabled, backDepth) {
         if (enabled) {
             val depth = currentGuardDepth()
             val targetDepth = GUARD_DEPTH + (backDepth - 1).coerceAtLeast(0)
-            if (depth < targetDepth) {
+            if (targetDepth > lastTargetDepth && depth < targetDepth) {
                 pushHashGuards(depth, targetDepth)
             }
+            lastTargetDepth = targetDepth
             hasGuards = true
         } else if (!enabled && hasGuards) {
             val depth = currentGuardDepth()
             if (depth > 0) clearGuards(depth)
+            lastTargetDepth = 0
             hasGuards = false
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(dispatcher, input) {
+        dispatcher.addInput(input)
         val listener: (JsAny?, Boolean) -> Unit = listener@{ _, internal ->
             if (internal) {
                 if (currentEnabled) {
@@ -97,11 +116,12 @@ actual fun PlatformBackDispatcher(
                 }
                 return@listener
             }
-            if (currentEnabled) {
-                currentOnBack()
-            }
+            input.backCompleted()
         }
         addHashChangeListener(listener)
-        onDispose { removeHashChangeListener() }
+        onDispose {
+            removeHashChangeListener()
+            dispatcher.removeInput(input)
+        }
     }
 }

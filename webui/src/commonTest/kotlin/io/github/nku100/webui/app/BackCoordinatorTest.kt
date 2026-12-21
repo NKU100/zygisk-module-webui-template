@@ -36,6 +36,7 @@ class BackCoordinatorTest {
         assertTrue(canHandleBack(BackSnapshot(1, 2, true)))
         assertTrue(canHandleBack(BackSnapshot(1, 2, false)))
         assertFalse(canHandleBack(BackSnapshot(1, 0, false)))
+        assertTrue(canHandleBack(BackSnapshot(1, 0, false, overlayDepth = 1)))
     }
 
     @Test
@@ -46,5 +47,7 @@ class BackCoordinatorTest {
         assertEquals(2, pendingBackDepth(BackSnapshot(2, 2, false)))
         assertEquals(3, pendingBackDepth(BackSnapshot(2, 2, true)))
         assertEquals(2, pendingBackDepth(BackSnapshot(2, 3, false)))
+        assertEquals(3, pendingBackDepth(BackSnapshot(2, 3, false, overlayDepth = 1)))
+        assertEquals(4, pendingBackDepth(BackSnapshot(2, 3, false, overlayDepth = 2)))
     }
 }

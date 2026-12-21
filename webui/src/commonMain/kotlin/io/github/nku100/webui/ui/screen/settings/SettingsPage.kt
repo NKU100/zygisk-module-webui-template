@@ -20,12 +20,15 @@ import androidx.compose.material.icons.rounded.ContactPage
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.Update
+import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarModifier
@@ -137,6 +140,8 @@ fun SettingsPage(
                                 UpdateChannel.BETA -> stringResource(Res.string.update_channel_beta)
                             }
                         }
+                        val expanded = remember { mutableStateOf(false) }
+                        TrackOverlayBackDepth(expanded.value)
                         OverlayDropdownPreference(
                             items = channelItems,
                             title = stringResource(Res.string.update_channel),
@@ -150,6 +155,7 @@ fun SettingsPage(
                                 )
                             },
                             selectedIndex = UpdateChannel.entries.indexOf(uiState.updateChannel),
+                            onExpandedChange = { expanded.value = it },
                             onSelectedIndexChange = { index ->
                                 actions.onUpdateChannelChange(UpdateChannel.entries[index])
                             }

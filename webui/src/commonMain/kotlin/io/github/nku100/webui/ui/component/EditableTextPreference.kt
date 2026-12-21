@@ -54,6 +54,7 @@ fun EditableTextPreference(
         summary = dialogSummary,
         onDismissRequest = { dismissInput() },
         content = {
+            OverlayBackHandler(enabled = showDialog) { dismissInput() }
             EditableInputField(
                 value = draft,
                 onValueChange = { draft = it },
