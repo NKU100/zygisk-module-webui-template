@@ -35,6 +35,7 @@ class AppContainer(
                 ),
                 logsController = LogsController(
                     repository = LogRepository(PlatformFileStore),
+                    toast = PlatformBridge::toast,
                     scope = scope,
                 ),
                 packageActions = PackageActions(

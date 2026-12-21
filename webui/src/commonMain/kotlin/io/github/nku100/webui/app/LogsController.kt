@@ -32,6 +32,7 @@ data class LogsState(
 
 class LogsController(
     private val repository: LogRepository,
+    private val toast: (String) -> Unit,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(LogsState())
@@ -56,34 +57,30 @@ class LogsController(
         launchNow {
             try {
                 repository.clear()
-                _state.update {
-                    it.copy(
+                _state.update { current ->
+                    current.copy(
                         lines = emptyList(),
                         visibleLines = emptyList(),
+                        search = current.search.copy(
+                            resultStatus = resultStatus(current.search.query, emptyList()),
+                        ),
                         errorMessage = null,
                     )
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.update {
-                    it.copy(errorMessage = error.message ?: "Failed to clear logs")
-                }
+                toast("Failed to clear logs: ${error.message ?: "unknown error"}")
             }
         }
     }
 
     fun onQueryChanged(query: String) {
         _state.update { current ->
-            val search = current.search.withQuery(query).copy(
-                resultStatus = when {
-                    query.isEmpty() -> SearchResultStatus.Default
-                    filterLogLines(current.lines, query, current.selectedLevel).isEmpty() ->
-                        SearchResultStatus.Empty
-                    else -> SearchResultStatus.Results
-                },
-            )
             val visible = filterLogLines(current.lines, query, current.selectedLevel)
+            val search = current.search.withQuery(query).copy(
+                resultStatus = resultStatus(query, visible),
+            )
             current.copy(search = search, visibleLines = visible)
         }
     }
@@ -100,7 +97,13 @@ class LogsController(
     fun selectLevel(level: LogLevel?) {
         _state.update { current ->
             val visible = filterLogLines(current.lines, current.search.query, level)
-            current.copy(selectedLevel = level, visibleLines = visible)
+            current.copy(
+                selectedLevel = level,
+                visibleLines = visible,
+                search = current.search.copy(
+                    resultStatus = resultStatus(current.search.query, visible),
+                ),
+            )
         }
     }
 
@@ -109,9 +112,13 @@ class LogsController(
             val content = repository.read()
             val lines = if (content.isBlank()) emptyList() else parseLogContent(content)
             _state.update { current ->
+                val visible = filterLogLines(lines, current.search.query, current.selectedLevel)
                 current.copy(
                     lines = lines,
-                    visibleLines = filterLogLines(lines, current.search.query, current.selectedLevel),
+                    visibleLines = visible,
+                    search = current.search.copy(
+                        resultStatus = resultStatus(current.search.query, visible),
+                    ),
                     isLoading = false,
                     isRefreshing = false,
                     errorMessage = null,
@@ -133,5 +140,11 @@ class LogsController(
 
     private fun launchNow(block: suspend () -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+    }
+
+    private fun resultStatus(query: String, visible: List<LogLine>): SearchResultStatus = when {
+        query.isEmpty() -> SearchResultStatus.Default
+        visible.isEmpty() -> SearchResultStatus.Empty
+        else -> SearchResultStatus.Results
     }
 }
