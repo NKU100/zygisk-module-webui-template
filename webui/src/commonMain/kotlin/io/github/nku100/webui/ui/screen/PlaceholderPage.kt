@@ -57,7 +57,7 @@ fun PlaceholderPage(
                 state = HomeUiState(
                     rootEnvironment = uiState.rootEnvironment,
                     moduleEnabled = config.enabled,
-                    targetPackageCount = config.targetPackages.size,
+                    targetPackageCount = config.targetPackages.distinct().size,
                     moduleName = uiState.moduleName,
                     moduleVersion = uiState.moduleVersion,
                 ),

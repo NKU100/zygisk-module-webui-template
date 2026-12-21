@@ -7,6 +7,8 @@ import io.github.nku100.webui.ModuleInfo
 import io.github.nku100.webui.data.ConfigRepository
 import io.github.nku100.webui.data.ModuleConfig
 import io.github.nku100.webui.data.PackageSettings
+import io.github.nku100.webui.data.withNormalizedTargetPackages
+import io.github.nku100.webui.data.withTargetPackageEnabled
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.platform.PlatformBridge
 import io.github.nku100.webui.platform.RootAccess
@@ -164,10 +166,11 @@ class MainViewModel : ViewModel() {
     }
 
     private fun saveConfig(newConfig: ModuleConfig) {
-        _uiState.update { it.copy(config = newConfig, themeMode = resolveThemeMode(newConfig)) }
+        val normalizedConfig = newConfig.withNormalizedTargetPackages()
+        _uiState.update { it.copy(config = normalizedConfig, themeMode = resolveThemeMode(normalizedConfig)) }
         viewModelScope.launch {
             try {
-                ConfigRepository.save(newConfig)
+                ConfigRepository.save(normalizedConfig)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -253,10 +256,7 @@ class MainViewModel : ViewModel() {
     }
 
     fun toggleTargetPackage(packageName: String, enabled: Boolean) {
-        val config = _uiState.value.config
-        val newTargets = if (enabled) config.targetPackages + packageName
-                         else config.targetPackages - packageName
-        val newConfig = config.copy(targetPackages = newTargets)
+        val newConfig = _uiState.value.config.withTargetPackageEnabled(packageName, enabled)
         // Don't re-sort here — mirrors KSU behavior where sort order updates on next refresh,
         // preventing the list from jumping while user is on the AppProfile page.
         _uiState.update { it.copy(config = newConfig, themeMode = resolveThemeMode(newConfig)) }

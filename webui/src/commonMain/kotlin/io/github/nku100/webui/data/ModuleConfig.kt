@@ -32,6 +32,22 @@ data class ModuleConfig(
     val enableFloatingBottomBarBlur: Boolean = true,
 )
 
+fun ModuleConfig.withNormalizedTargetPackages(): ModuleConfig {
+    val uniqueTargetPackages = targetPackages.distinct()
+    return if (uniqueTargetPackages == targetPackages) this else copy(targetPackages = uniqueTargetPackages)
+}
+
+fun ModuleConfig.withTargetPackageEnabled(packageName: String, enabled: Boolean): ModuleConfig {
+    val normalized = withNormalizedTargetPackages()
+    val targetPackages = normalized.targetPackages
+    val updatedTargetPackages = when {
+        enabled && packageName in targetPackages -> targetPackages
+        enabled -> targetPackages + packageName
+        else -> targetPackages - packageName
+    }
+    return if (updatedTargetPackages == targetPackages) normalized else normalized.copy(targetPackages = updatedTargetPackages)
+}
+
 /**
  * Per-package settings. Extend with module-specific fields.
  */

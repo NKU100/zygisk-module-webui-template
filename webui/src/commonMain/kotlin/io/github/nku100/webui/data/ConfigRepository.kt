@@ -14,17 +14,22 @@ object ConfigRepository {
 
     var configPath: String = ModuleInfo.CONFIG_PATH
 
+    internal fun decode(content: String): ModuleConfig =
+        (if (content.isBlank()) ModuleConfig() else json.decodeFromString(content)).withNormalizedTargetPackages()
+
+    internal fun encode(config: ModuleConfig): String =
+        json.encodeToString(ModuleConfig.serializer(), config.withNormalizedTargetPackages())
+
     suspend fun load(): ModuleConfig {
         return try {
-            val content = PlatformBridge.readFile(configPath)
-            if (content.isBlank()) ModuleConfig() else json.decodeFromString(content)
+            decode(PlatformBridge.readFile(configPath))
         } catch (_: Exception) {
             ModuleConfig()
         }
     }
 
     suspend fun save(config: ModuleConfig) {
-        val content = json.encodeToString(ModuleConfig.serializer(), config)
+        val content = encode(config)
         val escaped = content.replace("'", "'\\''")
         val escapedPath = configPath.replace("'", "'\\''")
         val result = PlatformBridge.exec("echo '$escaped' > '$escapedPath'")
