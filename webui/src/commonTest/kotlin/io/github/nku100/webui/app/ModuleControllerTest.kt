@@ -16,6 +16,7 @@ import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModuleControllerTest {
@@ -75,6 +76,38 @@ class ModuleControllerTest {
         assertTrue(state.updateChannelVisible)
         assertFalse(state.isLoading)
         assertTrue(state.hasLoaded)
+    }
+
+    @Test
+    fun throwableLoadFailureFinishesLoadingAndRefreshRecovers() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val environment = RootEnvironment(true, RootImplementation.KERNEL_SU, "v3.3.2")
+        var bridgeAvailable = false
+        val controller = ModuleController(
+            configRepository = ConfigRepository(files),
+            moduleRepository = ModuleRepository(files),
+            rootEnvironment = {
+                if (!bridgeAvailable) throw Throwable("bridge unavailable")
+                environment
+            },
+            toast = {},
+            scope = CoroutineScope(coroutineContext),
+        )
+
+        controller.load()
+        yield()
+
+        val failed = controller.state.value
+        assertFalse(failed.isLoading)
+        assertTrue(failed.hasLoaded)
+        assertTrue(failed.loadError?.contains("bridge unavailable") == true)
+
+        bridgeAvailable = true
+        controller.refreshRoot()
+        yield()
+
+        assertEquals(environment, controller.state.value.rootEnvironment)
+        assertNull(controller.state.value.loadError)
     }
 
     @Test

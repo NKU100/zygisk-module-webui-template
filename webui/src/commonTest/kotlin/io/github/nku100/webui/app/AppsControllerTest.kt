@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class AppsControllerTest {
     private class FakeInventory : PackageInventory {
         var packages: List<PackageInfo> = emptyList()
-        var failure: Exception? = null
+        var failure: Throwable? = null
 
         override suspend fun listPackages(): List<PackageInfo> {
             failure?.let { throw it }
@@ -43,6 +43,20 @@ class AppsControllerTest {
         assertTrue(state.hasLoaded)
         assertFalse(state.loading)
         assertTrue(state.packages.isEmpty())
+    }
+
+    @Test
+    fun throwableInventoryFailureFinishesLoading() = runBlocking {
+        val fake = FakeInventory().apply { failure = Throwable("listPackages unavailable") }
+        val controller = createController(fake, this)
+
+        controller.load()
+        yield()
+
+        val state = controller.state.value
+        assertTrue(state.packageListFailed)
+        assertFalse(state.loading)
+        assertTrue(state.hasLoaded)
     }
 
     @Test

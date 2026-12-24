@@ -37,7 +37,7 @@ class PackageActions(
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 toast("Package action failed: ${error.message ?: "unknown error"}")
             }
         }

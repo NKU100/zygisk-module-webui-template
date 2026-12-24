@@ -10,6 +10,7 @@ import androidx.compose.ui.window.ComposeViewport
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.nku100.webui.app.AppViewModel
 import io.github.nku100.webui.platform.HostSupport
+import io.github.nku100.webui.platform.hasKernelSuV1EntryPoints
 import io.github.nku100.webui.platform.preparePlatformHost
 import io.github.nku100.webui.ui.App
 import io.github.nku100.webui.ui.UnsupportedHostScreen
@@ -21,6 +22,7 @@ import kotlin.wasm.unsafe.withScopedMemoryAllocator
 import kotlinx.browser.document
 import kotlinx.coroutines.await
 import kotlin.js.Promise
+import org.w3c.dom.HTMLElement
 
 /**
  * CJK font bundled via Compose Resources (composeResources/font/).
@@ -48,6 +50,12 @@ private external fun copyArrayBufferToWasmMemory(
     memory: WebAssembly.Memory,
     pointer: Int,
 )
+
+@JsFun("(callback, delayMs) => { setTimeout(callback, delayMs); }")
+private external fun scheduleHostRetry(callback: () -> Unit, delayMs: Int)
+
+private const val MAX_HOST_PREPARE_ATTEMPTS = 12
+private const val HOST_PREPARE_RETRY_DELAY_MS = 50
 
 @OptIn(UnsafeWasmMemoryApi::class, ExperimentalWasmInterop::class)
 private fun arrayBufferToByteArray(buffer: JsAny): ByteArray {
@@ -80,9 +88,19 @@ private fun arrayBufferToByteArray(buffer: JsAny): ByteArray {
 
 fun main() {
     val body = document.body ?: return
+    prepareHostAndStart(body, attempt = 1)
+}
 
+private fun prepareHostAndStart(body: HTMLElement, attempt: Int) {
     // Validate the host and enable edge-to-edge before creating the viewport.
     val hostSupport = preparePlatformHost()
+    if (hostSupport == HostSupport.Unsupported &&
+        hasKernelSuV1EntryPoints() &&
+        attempt < MAX_HOST_PREPARE_ATTEMPTS
+    ) {
+        scheduleHostRetry({ prepareHostAndStart(body, attempt + 1) }, HOST_PREPARE_RETRY_DELAY_MS)
+        return
+    }
     val fontBuffer = if (hostSupport == HostSupport.Supported) {
         fetchCjkFont(CJK_FONT_RES_PATH)
     } else {

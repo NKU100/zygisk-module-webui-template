@@ -12,11 +12,13 @@ import kotlin.test.assertTrue
 class PackageActionsTest {
     private class FakeCommandRunner(
         var result: ShellResult = ShellResult(0, "", ""),
+        var failure: Throwable? = null,
     ) : CommandRunner {
         val commands = mutableListOf<String>()
 
         override suspend fun exec(command: String): ShellResult {
             commands += command
+            failure?.let { throw it }
             return result
         }
     }
@@ -87,6 +89,21 @@ class PackageActionsTest {
         assertEquals(listOf("am force-stop 'com.example.app'"), runner.commands)
         assertEquals(1, toasts.size)
         assertTrue(toasts.single().contains("denied"))
+        scope.cancel()
+    }
+
+    @Test
+    fun commandThrowableReportsError() {
+        val runner = FakeCommandRunner(failure = Throwable("bridge unavailable"))
+        val toasts = mutableListOf<String>()
+        val scope = CoroutineScope(SupervisorJob())
+        val actions = PackageActions(scope, runner, toasts::add)
+
+        actions.forceStop("com.example.app")
+
+        assertEquals(listOf("am force-stop 'com.example.app'"), runner.commands)
+        assertEquals(1, toasts.size)
+        assertTrue(toasts.single().contains("bridge unavailable"))
         scope.cancel()
     }
 }

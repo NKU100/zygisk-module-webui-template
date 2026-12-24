@@ -69,7 +69,7 @@ class LogsController(
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 toast("Failed to clear logs: ${error.message ?: "unknown error"}")
             }
         }
@@ -127,7 +127,7 @@ class LogsController(
         } catch (error: CancellationException) {
             _state.update { it.copy(isLoading = false, isRefreshing = false) }
             throw error
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             _state.update {
                 it.copy(
                     isLoading = false,

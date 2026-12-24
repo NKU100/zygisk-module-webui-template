@@ -109,7 +109,7 @@ class AppsController(
         } catch (error: CancellationException) {
             _state.update { it.copy(loading = false, isRefreshing = false) }
             throw error
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             _state.update {
                 it.copy(
                     packageListFailed = true,

@@ -146,7 +146,7 @@ class ModuleController(
                 } catch (error: CancellationException) {
                     _state.update { it.copy(updateChannel = previous) }
                     throw error
-                } catch (error: Exception) {
+                } catch (error: Throwable) {
                     _state.update { it.copy(updateChannel = previous) }
                     toast("Failed to update channel: ${error.message ?: "unknown error"}")
                 }
@@ -168,7 +168,7 @@ class ModuleController(
             } catch (error: CancellationException) {
                 _state.update { it.copy(isRefreshing = false) }
                 throw error
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 val message = "Failed to inspect root environment: ${error.message ?: "unknown error"}"
                 _state.update {
                     it.copy(
@@ -199,7 +199,7 @@ class ModuleController(
                 } catch (error: CancellationException) {
                     restoreConfig(previous)
                     throw error
-                } catch (error: Exception) {
+                } catch (error: Throwable) {
                     restoreConfig(previous)
                     toast("Failed to save config: ${error.message ?: "unknown error"}")
                 }
@@ -228,7 +228,7 @@ private suspend fun <T> loadPart(block: suspend () -> T): LoadPartResult<T> =
         LoadPartResult(value = block())
     } catch (error: CancellationException) {
         throw error
-    } catch (error: Exception) {
+    } catch (error: Throwable) {
         LoadPartResult(error = error.message ?: "unknown error")
     }
 

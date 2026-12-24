@@ -16,13 +16,13 @@ import kotlin.test.assertTrue
 class LogsControllerTest {
     private class FakeFileStore(
         val files: MutableMap<String, String> = mutableMapOf(),
-        var failReads: Boolean = false,
         var failWrites: Boolean = false,
+        var readFailure: Throwable? = null,
     ) : FileStore {
         override suspend fun exists(path: String): Boolean = path in files
 
         override suspend fun read(path: String): String {
-            if (failReads) error("read failed")
+            readFailure?.let { throw it }
             return files[path] ?: ""
         }
 
@@ -119,7 +119,7 @@ class LogsControllerTest {
 
     @Test
     fun readFailureSetsErrorWithoutPretendingLogsAreEmpty() = runBlocking {
-        val files = FakeFileStore(failReads = true)
+        val files = FakeFileStore(readFailure = Throwable("read failed"))
         val controller = LogsController(
             repository = LogRepository(files),
             toast = {},

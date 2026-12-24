@@ -5,8 +5,59 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlin.js.Promise
 
+private var ksuBridge: JsAny? = null
+
+private fun requireKsuBridge(): JsAny {
+    ksuBridge?.let { return it }
+    return retainKsuBridgeJs()?.also { ksuBridge = it }
+        ?: error("KernelSU bridge is not initialized")
+}
+
+/**
+ * Keeps the KernelSU bridge's Java singleton wrappers alive for the lifetime of the page.
+ *
+ * WebView's JavaBridge can return `undefined` when the JS wrapper for a repeatedly returned
+ * Java singleton has been collected but its weak bridge entry has not been cleaned up yet.
+ * KernelSU's io(), pm(), and stream accessors return singletons, so holding them prevents
+ * later calls from hitting that stale entry.
+ */
 @JsFun("""
-(command, options) => {
+() => {
+    const ksu = typeof window !== 'undefined' ? window.ksu : undefined;
+    if (!ksu || typeof ksu.io !== 'function' || typeof ksu.pm !== 'function') {
+        return null;
+    }
+    const io = ksu.io();
+    const pm = ksu.pm();
+    if (!io || !pm) {
+        return null;
+    }
+    const bridge = { ksu: ksu, io: io, pm: pm };
+    try { bridge.fileInputStream = io.FileInputStream(); } catch (_) {}
+    try { bridge.fileOutputStream = io.FileOutputStream(); } catch (_) {}
+    try { bridge.randomAccessFile = io.RandomAccessFile(); } catch (_) {}
+    return bridge;
+}
+""")
+private external fun retainKsuBridgeJs(): JsAny?
+
+@JsFun("""
+() => {
+    const ksu = typeof window !== 'undefined' ? window.ksu : undefined;
+    return !!ksu &&
+        typeof ksu.exec === 'function' &&
+        typeof ksu.toast === 'function' &&
+        typeof ksu.enableEdgeToEdge === 'function' &&
+        typeof ksu.io === 'function' &&
+        typeof ksu.pm === 'function';
+}
+""")
+private external fun hasKernelSuV1EntryPointsJs(): Boolean
+
+internal fun hasKernelSuV1EntryPoints(): Boolean = hasKernelSuV1EntryPointsJs()
+
+@JsFun("""
+(bridge, command, options) => {
     return new Promise((resolve, reject) => {
         const callbackName = '__ksu_exec_' + Date.now() + '_' + Math.random().toString(36).slice(2);
         window[callbackName] = (errno, stdout, stderr) => {
@@ -14,7 +65,7 @@ import kotlin.js.Promise
             resolve({ errno: errno, stdout: stdout, stderr: stderr });
         };
         try {
-            ksu.exec(command, JSON.stringify(options), callbackName);
+            bridge.ksu.exec(command, JSON.stringify(options), callbackName);
         } catch (e) {
             delete window[callbackName];
             reject(e);
@@ -22,20 +73,20 @@ import kotlin.js.Promise
     });
 }
 """)
-private external fun ksuExecJs(command: String, options: JsAny): Promise<JsAny>
+private external fun ksuExecJs(bridge: JsAny, command: String, options: JsAny): Promise<JsAny>
 
 @JsFun("() => ({})")
 private external fun emptyJsObject(): JsAny
 
-@JsFun("(msg) => ksu.toast(msg)")
-private external fun ksuToastJs(message: String)
+@JsFun("(bridge, msg) => bridge.ksu.toast(msg)")
+private external fun ksuToastJs(bridge: JsAny, message: String)
 
-@JsFun("(v) => ksu.enableEdgeToEdge(v)")
-private external fun ksuEnableEdgeToEdgeJs(enable: Boolean)
+@JsFun("(bridge, v) => bridge.ksu.enableEdgeToEdge(v)")
+private external fun ksuEnableEdgeToEdgeJs(bridge: JsAny, enable: Boolean)
 
 @JsFun("""
-() => {
-    const ksu = typeof window !== 'undefined' ? window.ksu : undefined;
+(bridge) => {
+    const ksu = bridge && bridge.ksu;
     if (!ksu) {
         return JSON.stringify({
             hasExec: false,
@@ -48,10 +99,14 @@ private external fun ksuEnableEdgeToEdgeJs(enable: Boolean)
     let pmVersion = 0;
     let ioVersion = 0;
     try {
-        if (typeof ksu.pm === 'function') pmVersion = Number(ksu.pm().version()) || 0;
+        if (bridge.pm && typeof bridge.pm.version === 'function') {
+            pmVersion = Number(bridge.pm.version()) || 0;
+        }
     } catch (_) {}
     try {
-        if (typeof ksu.io === 'function') ioVersion = Number(ksu.io().version()) || 0;
+        if (bridge.io && typeof bridge.io.version === 'function') {
+            ioVersion = Number(bridge.io.version()) || 0;
+        }
     } catch (_) {}
     return JSON.stringify({
         hasExec: typeof ksu.exec === 'function',
@@ -62,37 +117,72 @@ private external fun ksuEnableEdgeToEdgeJs(enable: Boolean)
     });
 }
 """)
-private external fun readHostCapabilitySnapshotJs(): String
+private external fun readHostCapabilitySnapshotJs(bridge: JsAny): String
 
-@JsFun("(type) => ksu.pm().listPackages(type)")
-private external fun ksuPmListPackagesJs(type: String): String
+@JsFun("(bridge, type) => bridge.pm.listPackages(type)")
+private external fun ksuPmListPackagesJs(bridge: JsAny, type: String): String
 
-@JsFun("(namesJson) => ksu.pm().getPackagesInfo(namesJson)")
-private external fun ksuPmGetPackagesInfoJs(namesJson: String): String
+@JsFun("(bridge, namesJson) => bridge.pm.getPackagesInfo(namesJson)")
+private external fun ksuPmGetPackagesInfoJs(bridge: JsAny, namesJson: String): String
 
-@JsFun("(path) => ksu.io().File(path).exists()")
-private external fun ksuFileExistsJs(path: String): Boolean
+@JsFun("(bridge, path) => bridge.io.File(path).exists()")
+private external fun ksuFileExistsJs(bridge: JsAny, path: String): Boolean
 
-@JsFun("(path) => ksu.io().FileInputStream().open(path)")
-private external fun ksuInputStreamOpenJs(path: String): String
+@JsFun("""
+(bridge, path) => {
+    const input = bridge.fileInputStream || (bridge.fileInputStream = bridge.io.FileInputStream());
+    return input.open(path);
+}
+""")
+private external fun ksuInputStreamOpenJs(bridge: JsAny, path: String): String
 
-@JsFun("(id, maxBytes) => ksu.io().FileInputStream().read(id, maxBytes)")
-private external fun ksuInputStreamReadJs(id: String, maxBytes: Int): String
+@JsFun("""
+(bridge, id, maxBytes) => {
+    const input = bridge.fileInputStream || (bridge.fileInputStream = bridge.io.FileInputStream());
+    return input.read(id, maxBytes);
+}
+""")
+private external fun ksuInputStreamReadJs(bridge: JsAny, id: String, maxBytes: Int): String
 
-@JsFun("(id) => ksu.io().FileInputStream().close(id)")
-private external fun ksuInputStreamCloseJs(id: String): Boolean
+@JsFun("""
+(bridge, id) => {
+    const input = bridge.fileInputStream || (bridge.fileInputStream = bridge.io.FileInputStream());
+    return input.close(id);
+}
+""")
+private external fun ksuInputStreamCloseJs(bridge: JsAny, id: String): Boolean
 
-@JsFun("(path, append) => ksu.io().FileOutputStream().open(path, append)")
-private external fun ksuOutputStreamOpenJs(path: String, append: Boolean): String
+@JsFun("""
+(bridge, path, append) => {
+    const output = bridge.fileOutputStream || (bridge.fileOutputStream = bridge.io.FileOutputStream());
+    return output.open(path, append);
+}
+""")
+private external fun ksuOutputStreamOpenJs(bridge: JsAny, path: String, append: Boolean): String
 
-@JsFun("(id, data) => ksu.io().FileOutputStream().write(id, data)")
-private external fun ksuOutputStreamWriteJs(id: String, data: String): Boolean
+@JsFun("""
+(bridge, id, data) => {
+    const output = bridge.fileOutputStream || (bridge.fileOutputStream = bridge.io.FileOutputStream());
+    return output.write(id, data);
+}
+""")
+private external fun ksuOutputStreamWriteJs(bridge: JsAny, id: String, data: String): Boolean
 
-@JsFun("(id) => ksu.io().FileOutputStream().flush(id)")
-private external fun ksuOutputStreamFlushJs(id: String): Boolean
+@JsFun("""
+(bridge, id) => {
+    const output = bridge.fileOutputStream || (bridge.fileOutputStream = bridge.io.FileOutputStream());
+    return output.flush(id);
+}
+""")
+private external fun ksuOutputStreamFlushJs(bridge: JsAny, id: String): Boolean
 
-@JsFun("(id) => ksu.io().FileOutputStream().close(id)")
-private external fun ksuOutputStreamCloseJs(id: String): Boolean
+@JsFun("""
+(bridge, id) => {
+    const output = bridge.fileOutputStream || (bridge.fileOutputStream = bridge.io.FileOutputStream());
+    return output.close(id);
+}
+""")
+private external fun ksuOutputStreamCloseJs(bridge: JsAny, id: String): Boolean
 
 @JsFun("(result) => result.errno")
 private external fun getErrno(result: JsAny): Int
@@ -103,38 +193,41 @@ private external fun getStdout(result: JsAny): String
 @JsFun("(result) => result.stderr")
 private external fun getStderr(result: JsAny): String
 
-@JsFun("""(url) => {
-    window.ksu.toast('Redirecting to ' + url);
+@JsFun("""(bridge, url) => {
+    bridge.ksu.toast('Redirecting to ' + url);
     setTimeout(function() {
         var cb = '__open_url_' + Date.now() + '_' + Math.random().toString(36).slice(2);
         window[cb] = function(errno, stdout, stderr) {
             delete window[cb];
             if (errno !== 0) {
-                window.ksu.toast('Failed to open URL: ' + (stderr || ('errno=' + errno)));
+                bridge.ksu.toast('Failed to open URL: ' + (stderr || ('errno=' + errno)));
             }
         };
         try {
             var escaped = url.replace(/'/g, "'\\\\''");
-            window.ksu.exec("am start -a android.intent.action.VIEW -d '" + escaped + "'", '{}', cb);
+            bridge.ksu.exec("am start -a android.intent.action.VIEW -d '" + escaped + "'", '{}', cb);
         } catch (e) {
             delete window[cb];
-            window.ksu.toast('Failed to open URL: ' + e);
+            bridge.ksu.toast('Failed to open URL: ' + e);
         }
     }, 100);
 }""")
-private external fun openUrlJs(url: String)
+private external fun openUrlJs(bridge: JsAny, url: String)
 
 private object WebViewFileInput : RawFileInput {
-    override fun open(path: String): String = ksuInputStreamOpenJs(path)
-    override fun read(id: String, maxBytes: Int): String = ksuInputStreamReadJs(id, maxBytes)
-    override fun close(id: String): Boolean = ksuInputStreamCloseJs(id)
+    override fun open(path: String): String = ksuInputStreamOpenJs(requireKsuBridge(), path)
+    override fun read(id: String, maxBytes: Int): String =
+        ksuInputStreamReadJs(requireKsuBridge(), id, maxBytes)
+    override fun close(id: String): Boolean = ksuInputStreamCloseJs(requireKsuBridge(), id)
 }
 
 private object WebViewFileOutput : RawFileOutput {
-    override fun open(path: String, append: Boolean): String = ksuOutputStreamOpenJs(path, append)
-    override fun write(id: String, base64: String): Boolean = ksuOutputStreamWriteJs(id, base64)
-    override fun flush(id: String): Boolean = ksuOutputStreamFlushJs(id)
-    override fun close(id: String): Boolean = ksuOutputStreamCloseJs(id)
+    override fun open(path: String, append: Boolean): String =
+        ksuOutputStreamOpenJs(requireKsuBridge(), path, append)
+    override fun write(id: String, base64: String): Boolean =
+        ksuOutputStreamWriteJs(requireKsuBridge(), id, base64)
+    override fun flush(id: String): Boolean = ksuOutputStreamFlushJs(requireKsuBridge(), id)
+    override fun close(id: String): Boolean = ksuOutputStreamCloseJs(requireKsuBridge(), id)
 }
 
 actual val isAndroidPlatform: Boolean = false
@@ -142,15 +235,20 @@ actual val isAndroidPlatform: Boolean = false
 actual val platformKind: PlatformKind = PlatformKind.KERNELSU_WEBVIEW
 
 actual fun preparePlatformHost(): HostSupport {
+    val bridge = try {
+        requireKsuBridge()
+    } catch (_: Throwable) {
+        return HostSupport.Unsupported
+    }
     val snapshot = try {
-        parseHostCapabilitySnapshot(readHostCapabilitySnapshotJs())
-    } catch (_: Exception) {
+        parseHostCapabilitySnapshot(readHostCapabilitySnapshotJs(bridge))
+    } catch (_: Throwable) {
         return HostSupport.Unsupported
     }
     val support = evaluateHostSupport(snapshot)
     if (support == HostSupport.Supported) {
         try {
-            ksuEnableEdgeToEdgeJs(true)
+            ksuEnableEdgeToEdgeJs(bridge, true)
         } catch (_: Throwable) {
             return HostSupport.Unsupported
         }
@@ -158,11 +256,11 @@ actual fun preparePlatformHost(): HostSupport {
     return support
 }
 
-actual fun openUrl(url: String) = openUrlJs(url)
+actual fun openUrl(url: String) = openUrlJs(requireKsuBridge(), url)
 
 actual object PlatformBridge {
     actual suspend fun exec(command: String): ShellResult {
-        val result = ksuExecJs(command, emptyJsObject()).await<JsAny>()
+        val result = ksuExecJs(requireKsuBridge(), command, emptyJsObject()).await<JsAny>()
         return ShellResult(
             errno = getErrno(result),
             stdout = getStdout(result),
@@ -171,20 +269,22 @@ actual object PlatformBridge {
     }
 
     actual fun toast(message: String) {
-        ksuToastJs(message)
+        ksuToastJs(requireKsuBridge(), message)
     }
 
     actual suspend fun listPackages(): List<PackageInfo> {
-        val names = parseKsuPackageNames(ksuPmListPackagesJs("all"))
+        val bridge = requireKsuBridge()
+        val names = parseKsuPackageNames(ksuPmListPackagesJs(bridge, "all"))
         check(names.isNotEmpty()) { "KernelSU package inventory is empty" }
-        val rawMetadata = ksuPmGetPackagesInfoJs(Json.encodeToString(names))
+        val rawMetadata = ksuPmGetPackagesInfoJs(bridge, Json.encodeToString(names))
         return normalizeKsuPackageMetadata(names, rawMetadata)
     }
 
     actual suspend fun readFile(path: String): String =
         readBytesChunked(WebViewFileInput, path) { yield() }.decodeToString()
 
-    actual suspend fun fileExists(path: String): Boolean = ksuFileExistsJs(path)
+    actual suspend fun fileExists(path: String): Boolean =
+        ksuFileExistsJs(requireKsuBridge(), path)
 
     actual suspend fun writeFile(path: String, content: String) {
         writeBytesChunked(WebViewFileOutput, path, content.encodeToByteArray()) { yield() }
