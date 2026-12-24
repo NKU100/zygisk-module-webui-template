@@ -118,6 +118,40 @@ class AppsControllerTest {
         assertEquals(4, controller.state.value.visiblePackages.size)
     }
 
+    @Test
+    fun updateSortConfigReordersVisiblePackages() = runBlocking {
+        val fake = FakeInventory().apply {
+            packages = listOf(
+                PackageInfo("com.example.zeta", label = "Alpha"),
+                PackageInfo("com.example.alpha", label = "Zeta"),
+                PackageInfo("com.example.middle", label = "Middle"),
+            )
+        }
+        val controller = createController(fake, this)
+        controller.load()
+        yield()
+
+        assertEquals(
+            listOf("com.example.zeta", "com.example.middle", "com.example.alpha"),
+            controller.state.value.visiblePackages.map { it.packageName },
+        )
+
+        controller.updateSortConfig(AppSortConfig(sortType = AppSortType.PACKAGE_NAME))
+        assertEquals(
+            listOf("com.example.alpha", "com.example.middle", "com.example.zeta"),
+            controller.state.value.visiblePackages.map { it.packageName },
+        )
+
+        controller.updateSortConfig(
+            AppSortConfig(sortType = AppSortType.PACKAGE_NAME, reversed = true)
+        )
+        controller.updateTargetPackages(setOf("com.example.middle"))
+        assertEquals(
+            listOf("com.example.middle", "com.example.zeta", "com.example.alpha"),
+            controller.state.value.visiblePackages.map { it.packageName },
+        )
+    }
+
     private fun createController(
         inventory: FakeInventory,
         scope: CoroutineScope,

@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,28 +39,35 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nku100.webui.app.AppSortConfig
+import io.github.nku100.webui.app.AppSortType
 import io.github.nku100.webui.app.AppsState
 import io.github.nku100.webui.generated.resources.Res
 import io.github.nku100.webui.generated.resources.done
 import io.github.nku100.webui.generated.resources.logs_title
+import io.github.nku100.webui.generated.resources.menu_sort
 import io.github.nku100.webui.generated.resources.more_options
 import io.github.nku100.webui.generated.resources.pull_to_refresh
 import io.github.nku100.webui.generated.resources.refreshing
 import io.github.nku100.webui.generated.resources.release_to_refresh
 import io.github.nku100.webui.generated.resources.root_list_failed
 import io.github.nku100.webui.generated.resources.root_retry_hint
+import io.github.nku100.webui.generated.resources.search
 import io.github.nku100.webui.generated.resources.search_apps
 import io.github.nku100.webui.generated.resources.show_system_apps
+import io.github.nku100.webui.generated.resources.sort_by_name
+import io.github.nku100.webui.generated.resources.sort_by_package_name
+import io.github.nku100.webui.generated.resources.sort_reverse
 import io.github.nku100.webui.generated.resources.tab_apps
 import io.github.nku100.webui.generated.resources.targeted
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.ui.component.AppIconImage
 import io.github.nku100.webui.ui.component.GlassMenuButton
-import io.github.nku100.webui.ui.component.SearchAnchor
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
+import io.github.nku100.webui.ui.component.SearchTriggerButton
 import io.github.nku100.webui.ui.component.StatusTag
 import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
 import io.github.nku100.webui.ui.util.RecompositionTracker
@@ -72,6 +77,7 @@ import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.PullToRefresh
@@ -85,8 +91,9 @@ import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
 import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -97,6 +104,7 @@ data class AppsActions(
     val onToggleShowSystemApps: () -> Unit = {},
     val onQueryChanged: (String) -> Unit = {},
     val onClearSearch: () -> Unit = {},
+    val onUpdateSortConfig: (AppSortConfig) -> Unit = {},
     val onNavigateToProfile: (String) -> Unit = {},
     val onOpenLogs: () -> Unit = {},
 )
@@ -111,11 +119,7 @@ fun AppsPage(
     enableBlur: Boolean = false,
     isActive: Boolean = true,
 ) {
-    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
-    val searchContentScrolled by remember(scrollBehavior) {
-        derivedStateOf { scrollBehavior.state.visualContentOffset < -1f }
-    }
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val prevRefreshing = remember { booleanArrayOf(false) }
@@ -150,19 +154,59 @@ fun AppsPage(
                             }
                         },
                         actions = {
-                            GlassMenuButton(
-                                icon = MiuixIcons.Symbol.More.toImageVector(),
-                                contentDescription = stringResource(Res.string.more_options),
-                                backdrop = blurBackdrop,
-                            ) { dismiss ->
-                                GlassPopupItem(
-                                    text = stringResource(Res.string.show_system_apps),
-                                    selected = state.showSystemApps,
-                                    onClick = {
-                                        dismiss()
-                                        actions.onToggleShowSystemApps()
-                                    },
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SearchTriggerButton(
+                                    label = stringResource(Res.string.search),
+                                    phase = searchPanel.phase,
+                                    onClick = searchPanel::expand,
+                                    isActive = isActive,
                                 )
+                                GlassMenuButton(
+                                    icon = MiuixIcons.Symbol.Sort1.toImageVector(),
+                                    contentDescription = stringResource(Res.string.menu_sort),
+                                    backdrop = blurBackdrop,
+                                ) { dismiss ->
+                                    val sortEntries = listOf(
+                                        AppSortType.NAME to Res.string.sort_by_name,
+                                        AppSortType.PACKAGE_NAME to Res.string.sort_by_package_name,
+                                    )
+                                    sortEntries.forEach { (type, label) ->
+                                        GlassPopupItem(
+                                            text = stringResource(label),
+                                            selected = state.sortConfig.sortType == type,
+                                            onClick = {
+                                                dismiss()
+                                                actions.onUpdateSortConfig(state.sortConfig.withType(type))
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                        thickness = 1.5.dp,
+                                    )
+                                    GlassPopupItem(
+                                        text = stringResource(Res.string.sort_reverse),
+                                        selected = state.sortConfig.reversed,
+                                        onClick = {
+                                            dismiss()
+                                            actions.onUpdateSortConfig(state.sortConfig.toggleReversed())
+                                        },
+                                    )
+                                }
+                                GlassMenuButton(
+                                    icon = MiuixIcons.Symbol.MoreCircle.toImageVector(),
+                                    contentDescription = stringResource(Res.string.more_options),
+                                    backdrop = blurBackdrop,
+                                ) { dismiss ->
+                                    GlassPopupItem(
+                                        text = stringResource(Res.string.show_system_apps),
+                                        selected = state.showSystemApps,
+                                        onClick = {
+                                            dismiss()
+                                            actions.onToggleShowSystemApps()
+                                        },
+                                    )
+                                }
                             }
                         },
                     )
@@ -181,79 +225,61 @@ fun AppsPage(
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        SearchAnchor(
-            state = searchPanel,
-            label = stringResource(Res.string.search_apps),
-            isActive = isActive,
-            isContentScrolled = searchContentScrolled,
-            topPadding = dynamicTopPadding,
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding(),
-                start = innerPadding.calculateStartPadding(layoutDirection),
-                end = innerPadding.calculateEndPadding(layoutDirection),
-            ),
-            blurBackdrop = blurBackdrop,
-            enableBlur = enableBlur,
-        ) { boxHeight ->
-            if (displayPackages.isEmpty() && !state.hasLoaded) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            top = innerPadding.calculateTopPadding(),
-                            start = innerPadding.calculateStartPadding(layoutDirection),
-                            end = innerPadding.calculateEndPadding(layoutDirection),
-                            bottom = bottomPadding,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    InfiniteProgressIndicator()
-                }
-            } else {
-                PullToRefresh(
-                    isRefreshing = state.isRefreshing,
-                    pullToRefreshState = pullToRefreshState,
-                    onRefresh = actions.onRefresh,
-                    refreshTexts = listOf(
-                        stringResource(Res.string.pull_to_refresh),
-                        stringResource(Res.string.release_to_refresh),
-                        stringResource(Res.string.refreshing),
-                        stringResource(Res.string.done),
-                    ),
-                    contentPadding = PaddingValues(
-                        top = innerPadding.calculateTopPadding() + boxHeight.value + 6.dp,
+        val contentPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding() + 6.dp,
+            start = innerPadding.calculateStartPadding(layoutDirection),
+            end = innerPadding.calculateEndPadding(layoutDirection),
+        )
+        if (displayPackages.isEmpty() && !state.hasLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = innerPadding.calculateTopPadding(),
                         start = innerPadding.calculateStartPadding(layoutDirection),
                         end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = bottomPadding,
                     ),
+                contentAlignment = Alignment.Center,
+            ) {
+                InfiniteProgressIndicator()
+            }
+        } else {
+            PullToRefresh(
+                isRefreshing = state.isRefreshing,
+                pullToRefreshState = pullToRefreshState,
+                onRefresh = actions.onRefresh,
+                refreshTexts = listOf(
+                    stringResource(Res.string.pull_to_refresh),
+                    stringResource(Res.string.release_to_refresh),
+                    stringResource(Res.string.refreshing),
+                    stringResource(Res.string.done),
+                ),
+                contentPadding = contentPadding,
+            ) {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                    contentPadding = contentPadding,
+                    overscrollEffect = null,
                 ) {
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .scrollEndHaptic()
-                            .overScrollVertical()
-                            .nestedScroll(scrollBehavior.nestedScrollConnection)
-                            .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
-                        contentPadding = PaddingValues(
-                            top = innerPadding.calculateTopPadding() + boxHeight.value + 6.dp,
-                            start = innerPadding.calculateStartPadding(layoutDirection),
-                            end = innerPadding.calculateEndPadding(layoutDirection),
-                        ),
-                        overscrollEffect = null,
-                    ) {
-                        items(
-                            items = displayPackages,
-                            key = { it.packageName },
-                        ) { pkg ->
-                            val isTarget = state.targetPackages.contains(pkg.packageName)
-                            AppItem(
-                                packageInfo = pkg,
-                                isTarget = isTarget,
-                                onClick = { actions.onNavigateToProfile(pkg.packageName) },
-                            )
-                        }
-                        item { Spacer(Modifier.height(bottomPadding)) }
+                    items(
+                        items = displayPackages,
+                        key = { it.packageName },
+                    ) { pkg ->
+                        val isTarget = state.targetPackages.contains(pkg.packageName)
+                        AppItem(
+                            packageInfo = pkg,
+                            isTarget = isTarget,
+                            onClick = { actions.onNavigateToProfile(pkg.packageName) },
+                        )
                     }
+                    item { Spacer(Modifier.height(bottomPadding)) }
                 }
             }
         }

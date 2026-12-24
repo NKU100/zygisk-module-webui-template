@@ -91,6 +91,7 @@ fun AppShell(
             onToggleShowSystemApps = appsController::toggleShowSystemApps,
             onQueryChanged = appsController::onQueryChanged,
             onClearSearch = appsController::clearSearch,
+            onUpdateSortConfig = appsController::updateSortConfig,
             onNavigateToProfile = { packageName ->
                 navigator.push(Route.AppProfile(packageName))
             },

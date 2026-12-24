@@ -46,6 +46,43 @@ class AppsRulesTest {
     }
 
     @Test
+    fun packageNameAndReverseSortingKeepTargetsFirst() {
+        val targets = setOf("com.example.zeta", "com.example.beta")
+
+        val byPackage = sortPackages(
+            packages = packages,
+            targetPackages = targets,
+            sortConfig = AppSortConfig(sortType = AppSortType.PACKAGE_NAME),
+        )
+        assertEquals(
+            listOf(
+                "com.example.beta",
+                "com.example.zeta",
+                "com.example.alpha",
+                "com.system.hidden",
+                "com.system.settings",
+            ),
+            byPackage.map { it.packageName },
+        )
+
+        val reversed = sortPackages(
+            packages = packages,
+            targetPackages = targets,
+            sortConfig = AppSortConfig(sortType = AppSortType.PACKAGE_NAME, reversed = true),
+        )
+        assertEquals(
+            listOf(
+                "com.example.zeta",
+                "com.example.beta",
+                "com.system.settings",
+                "com.system.hidden",
+                "com.example.alpha",
+            ),
+            reversed.map { it.packageName },
+        )
+    }
+
+    @Test
     fun searchMatchesLabelOrPackageIgnoringCaseAndKeepsTargetOrder() {
         val byLabel = searchPackages(
             packages = packages,
