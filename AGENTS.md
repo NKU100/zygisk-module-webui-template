@@ -105,13 +105,13 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 
 ### UI Architecture
 
-- **Entry**: `ui/App.kt` creates `AppViewModel`, owns `MainPagerState`, `ShellBackState`, and the two hoisted `SearchPanelState` instances.
-- **Navigation**: JetBrains Navigation 3 with `Route.Main`, `Route.About`, `Route.ThemeSettings`, and `Route.AppProfile(packageName)`.
-- **Shell**: `ui/shell/AppShell.kt` owns the explicit four-tab Pager layout, bottom bar, and fixed `AppsSearchOverlay` / `LogsSearchOverlay` slots above the main Scaffold.
-- **Tabs**: Home, Apps, Logs, and Settings (`BottomTab` enum). `PlaceholderPage` and per-page back handlers are intentionally absent.
-- **Search**: `SearchPanelState` owns animation phase and anchor offset; `SearchDomainState` owns query and result status. Query and results stay intact during collapse and clear only when the collapse animation settles.
-- **Bottom bar**: hidden whenever the active tab's search panel is not `Collapsed`; it never applies IME inset padding, so it cannot rise above the keyboard. Overlays are composed after the main Scaffold and draw above the bar.
-- **Back**: `resolveBack` uses fixed priority `HideIme`, `PopRoute`, `CollapseSearch`, `GoHome`, `Exit`. Android handles routes through `NavDisplay` and shell state through the root dispatcher; wasmJs uses one history adapter.
+- **Entry**: `ui/App.kt` creates `AppViewModel`, owns `MainPagerState`, `ShellBackState`, and the hoisted Apps `SearchPanelState`.
+- **Navigation**: JetBrains Navigation 3 with `Route.Main`, `Route.Logs`, `Route.About`, `Route.ThemeSettings`, and `Route.AppProfile(packageName)`.
+- **Shell**: `ui/shell/AppShell.kt` owns the explicit three-tab Pager layout, bottom bar, and `AppsSearchOverlay` above the main Scaffold.
+- **Tabs**: Home, Apps, and Settings (`BottomTab` enum). Logs is a secondary route opened from the Apps top bar. Navigation state stays in the central back coordinator; overlays use `OverlayBackHandler`.
+- **Search**: `SearchPanelState` owns animation phase and anchor offset; `SearchDomainState` owns query and result status. Query and results stay intact during collapse and clear only when the collapse animation settles. The Apps search panel lives in the shell; the Logs search panel lives in `LogsRoute`.
+- **Bottom bar**: hidden whenever the Apps search panel is not `Collapsed`; it never applies IME inset padding, so it cannot rise above the keyboard. The Apps overlay is composed after the main Scaffold and draws above the bar. Routes cover the shell and bottom bar.
+- **Back**: route-level overlays such as dialogs and Logs search register before the root dispatcher. Otherwise `resolveBack` uses fixed priority `HideIme`, `PopRoute`, `CollapseSearch`, `GoHome`, `Exit`. Android handles routes through `NavDisplay` and shell state through the root dispatcher; wasmJs uses one history adapter.
 - **Text input**: pages call semantic bridge composables. Only the wasmJs actual creates DOM nodes or handles Android WebView focus/composition quirks.
 - **Theme and i18n**: Compose Resources provide English and Simplified Chinese. Theme mode, Monet colors, page scale, blur effects, floating bottom bar, and navigation badge map to `ModuleConfig`.
 

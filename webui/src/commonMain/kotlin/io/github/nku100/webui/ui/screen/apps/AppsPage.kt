@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.nku100.webui.app.AppsState
 import io.github.nku100.webui.generated.resources.Res
 import io.github.nku100.webui.generated.resources.done
+import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.more_options
 import io.github.nku100.webui.generated.resources.pull_to_refresh
 import io.github.nku100.webui.generated.resources.refreshing
@@ -79,11 +80,13 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -95,6 +98,7 @@ data class AppsActions(
     val onQueryChanged: (String) -> Unit = {},
     val onClearSearch: () -> Unit = {},
     val onNavigateToProfile: (String) -> Unit = {},
+    val onOpenLogs: () -> Unit = {},
 )
 
 @Composable
@@ -135,6 +139,16 @@ fun AppsPage(
                         progressiveBlur = enableBlur,
                         scrollBehavior = scrollBehavior,
                         defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
+                        navigationIcon = {
+                            GlassIconButton(onClick = actions.onOpenLogs) {
+                                Icon(
+                                    imageVector = MiuixIcons.Symbol.Notes.toImageVector(),
+                                    modifier = Modifier.size(28.dp),
+                                    tint = colorScheme.onSurface,
+                                    contentDescription = stringResource(Res.string.logs_title),
+                                )
+                            }
+                        },
                         actions = {
                             GlassMenuButton(
                                 icon = MiuixIcons.Symbol.More.toImageVector(),

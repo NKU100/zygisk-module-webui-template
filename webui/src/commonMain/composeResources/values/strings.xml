@@ -2,7 +2,6 @@
     <!-- BottomTab -->
     <string name="tab_home">Home</string>
     <string name="tab_apps">Apps</string>
-    <string name="tab_logs">Logs</string>
     <string name="tab_settings">Settings</string>
 
     <!-- HomePage -->
@@ -73,6 +72,7 @@
     <string name="license_value">Multiple; see LICENSE and notices</string>
 
     <!-- LogsPage -->
+    <string name="logs_title">Logs</string>
     <string name="search_logs">Search logs…</string>
     <string name="filter">Filter</string>
     <string name="clear_logs">Clear logs</string>

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.back
 import io.github.nku100.webui.generated.resources.clear_logs
 import io.github.nku100.webui.generated.resources.collapse_log
 import io.github.nku100.webui.generated.resources.done
@@ -53,13 +54,13 @@ import io.github.nku100.webui.generated.resources.filter
 import io.github.nku100.webui.generated.resources.level_all
 import io.github.nku100.webui.generated.resources.lines_count
 import io.github.nku100.webui.generated.resources.loading
+import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.no_logs_yet
 import io.github.nku100.webui.generated.resources.no_matching_logs
 import io.github.nku100.webui.generated.resources.pull_to_refresh
 import io.github.nku100.webui.generated.resources.refreshing
 import io.github.nku100.webui.generated.resources.release_to_refresh
 import io.github.nku100.webui.generated.resources.search_logs
-import io.github.nku100.webui.generated.resources.tab_logs
 import io.github.nku100.webui.ui.component.GlassMenuButton
 import io.github.nku100.webui.ui.component.SearchAnchor
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
@@ -86,6 +87,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
@@ -103,8 +105,8 @@ fun LogsPage(
     searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
+    onBack: () -> Unit,
     enableBlur: Boolean = false,
-    isActive: Boolean = true,
 ) {
     val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
@@ -142,13 +144,23 @@ fun LogsPage(
         topBar = {
             SearchTopBarAnim(visible = searchPanelCollapsed) {
                 GlassTopAppBar(
-                    title = stringResource(Res.string.tab_logs),
+                    title = stringResource(Res.string.logs_title),
                     contentModifier = Modifier.topBarInsetsPadding(),
                     backdrop = blurBackdrop,
                     bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
                     progressiveBlur = enableBlur,
                     scrollBehavior = scrollBehavior,
                     defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
+                    navigationIcon = {
+                        GlassIconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                modifier = Modifier.size(28.dp),
+                                tint = colorScheme.onSurface,
+                                contentDescription = stringResource(Res.string.back),
+                            )
+                        }
+                    },
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlassMenuButton(
@@ -193,7 +205,6 @@ fun LogsPage(
         SearchAnchor(
             state = searchPanel,
             label = stringResource(Res.string.search_logs),
-            isActive = isActive,
             isContentScrolled = searchContentScrolled,
             topPadding = dynamicTopPadding,
             contentPadding = PaddingValues(
@@ -322,7 +333,6 @@ fun LogsSearchOverlay(
     searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
-    isActive: Boolean = true,
 ) {
     val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
     val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
@@ -338,7 +348,7 @@ fun LogsSearchOverlay(
         query = state.search.query,
         onQueryChange = actions.onQueryChanged,
         resultStatus = state.search.resultStatus,
-        isActive = isActive,
+        isActive = true,
         onCancel = { searchPanel.collapse() },
         defaultContent = {},
         resultContent = {

@@ -17,7 +17,6 @@ class ShellBackStateTest {
         state.update(
             selectedTab = BottomTab.APPS.ordinal,
             appsSearchPhase = SearchPanelPhase.Expanded,
-            logsSearchPhase = SearchPanelPhase.Collapsed,
             onCollapseSearch = { collapseRequested++ },
             onGoHome = { homeRequested++ },
         )
@@ -32,16 +31,29 @@ class ShellBackStateTest {
 
     @Test
     fun collapsingSearchIsNoLongerAnActiveBackTarget() {
-        val state = ShellBackState(BottomTab.LOGS.ordinal)
+        val state = ShellBackState(BottomTab.APPS.ordinal)
         state.update(
-            selectedTab = BottomTab.LOGS.ordinal,
-            appsSearchPhase = SearchPanelPhase.Expanded,
-            logsSearchPhase = SearchPanelPhase.Collapsing,
+            selectedTab = BottomTab.APPS.ordinal,
+            appsSearchPhase = SearchPanelPhase.Collapsing,
             onCollapseSearch = {},
             onGoHome = {},
         )
 
         assertEquals(SearchPanelPhase.Collapsing, state.activeSearchPhase)
+        assertFalse(state.searchOpen)
+    }
+
+    @Test
+    fun onlyTheAppsTabExposesItsSearchState() {
+        val state = ShellBackState(BottomTab.SETTINGS.ordinal)
+        state.update(
+            selectedTab = BottomTab.SETTINGS.ordinal,
+            appsSearchPhase = SearchPanelPhase.Expanded,
+            onCollapseSearch = {},
+            onGoHome = {},
+        )
+
+        assertEquals(SearchPanelPhase.Collapsed, state.activeSearchPhase)
         assertFalse(state.searchOpen)
     }
 }

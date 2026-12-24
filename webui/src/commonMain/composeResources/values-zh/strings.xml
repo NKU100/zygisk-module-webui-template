@@ -2,7 +2,6 @@
     <!-- BottomTab -->
     <string name="tab_home">首页</string>
     <string name="tab_apps">应用</string>
-    <string name="tab_logs">日志</string>
     <string name="tab_settings">设置</string>
 
     <!-- HomePage -->
@@ -73,6 +72,7 @@
     <string name="license_value">多项许可；详见 LICENSE 与第三方声明</string>
 
     <!-- LogsPage -->
+    <string name="logs_title">日志</string>
     <string name="search_logs">搜索日志…</string>
     <string name="filter">筛选</string>
     <string name="clear_logs">清空日志</string>
