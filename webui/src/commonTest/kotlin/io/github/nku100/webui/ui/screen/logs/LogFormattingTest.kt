@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 class LogFormattingTest {
     @Test
     fun logBodyShowsOnlyTheMessageInsteadOfRepeatingTheRawTimestamp() {
-        val line = parseLogLine("09-28 12:34:56.789  1234  5678 I SampleHook: module initialized")
+        val line = parseLogLine("2026-09-28 12:34:56.789  1234  5678 I SampleHook: module initialized")
 
         assertEquals("module initialized", line.displayText())
     }
@@ -22,7 +22,7 @@ class LogFormattingTest {
 
     @Test
     fun dialogDetailKeepsTheCompleteRawLine() {
-        val raw = "09-28 12:34:56.789  1234  5678 I SampleHook: initialized"
+        val raw = "2026-09-28 12:34:56.789  1234  5678 I SampleHook: initialized"
         val line = parseLogLine(raw)
 
         assertEquals(raw, line.detailText())

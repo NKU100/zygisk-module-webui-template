@@ -80,6 +80,8 @@
     <string name="search_logs">Search logs…</string>
     <string name="filter">Filter</string>
     <string name="clear_logs">Clear logs</string>
+    <string name="delete_logs">Delete logs</string>
+    <string name="log_date">Log date</string>
     <string name="level_all">All</string>
     <string name="loading">Loading…</string>
     <string name="error_prefix">Error: %1$s</string>

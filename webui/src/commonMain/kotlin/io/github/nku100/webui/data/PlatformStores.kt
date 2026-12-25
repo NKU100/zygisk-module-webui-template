@@ -10,6 +10,13 @@ interface FileStore {
     suspend fun write(path: String, content: String)
 }
 
+interface LogFileStore {
+    suspend fun list(path: String): List<String>
+    suspend fun readTail(path: String, maxLines: Int): String
+    suspend fun clear(path: String)
+    suspend fun delete(path: String)
+}
+
 interface CommandRunner {
     suspend fun exec(command: String): ShellResult
 }
@@ -25,6 +32,21 @@ object PlatformFileStore : FileStore {
 
     override suspend fun write(path: String, content: String) {
         PlatformBridge.writeFile(path, content)
+    }
+}
+
+object PlatformLogFileStore : LogFileStore {
+    override suspend fun list(path: String): List<String> = PlatformBridge.listDirectory(path)
+
+    override suspend fun readTail(path: String, maxLines: Int): String =
+        PlatformBridge.readFileTail(path, maxLines)
+
+    override suspend fun clear(path: String) {
+        PlatformBridge.clearFile(path)
+    }
+
+    override suspend fun delete(path: String) {
+        PlatformBridge.deleteFile(path)
     }
 }
 

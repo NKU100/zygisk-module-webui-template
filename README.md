@@ -29,7 +29,7 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
   - App-name or package-name sorting with reverse order, system app filter, pull-to-refresh, and application inventory from `ksu.pm()` or Android PackageManager
   - Per-app target switch, log level, stack-trace setting, custom log tag, note, and launch / force-stop / restart actions
 - **Logs and configuration**
-  - Log reader opened from the Apps top bar, with level filtering, top-bar search, selectable detail dialogs, refresh, and clear
+  - Log reader opened from the Apps top bar, with date pages, level filtering, top-bar search, selectable detail dialogs, pull-to-refresh, and page clear/delete
   - `ModuleConfig` stored as JSON with the existing field names and defaults
 - **Bundled CJK font** — NotoSansSC WOFF2 subset loaded through Compose Resources
 - **GitHub Actions CI/CD** with automatic release packaging
@@ -95,7 +95,7 @@ Derived behavior:
 - The native and logcat tag keeps ASCII letters and digits from `moduleName`, falling back to `moduleId`.
 - `updateJson` in `module.prop` and `update.json` from `:module:ciRelease` use the GitHub repository of `git remote origin`. When origin is missing or not on GitHub, update checks are omitted.
 - Module name, version, and author shown in the UI are read at runtime from `module.prop`.
-- Configuration remains at `/data/adb/<moduleId>/config.json`, and logs remain at `/data/adb/<moduleId>/module.log`.
+- Configuration remains at `/data/adb/<moduleId>/config.json`. Logs are written to `/data/adb/<moduleId>/logs/YYYY-MM-DD.log` with same-day size rotation, 3-day retention, and a 10 MiB per-file limit.
 
 ### 3. Write native code
 

@@ -74,6 +74,7 @@ fun App(viewModel: AppViewModel) {
         LogsActions(
             onRefresh = container.logsController::refresh,
             onClear = container.logsController::clear,
+            onSelectPage = container.logsController::selectPage,
             onQueryChanged = container.logsController::onQueryChanged,
             onSelectLevel = container.logsController::selectLevel,
             onClearSearch = container.logsController::clearSearch,

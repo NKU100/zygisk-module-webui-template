@@ -18,6 +18,5 @@ class AppViewModel : ViewModel() {
         }
         container.moduleController.load()
         container.appsController.load()
-        container.logsController.load()
     }
 }

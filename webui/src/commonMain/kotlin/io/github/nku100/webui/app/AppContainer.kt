@@ -7,6 +7,7 @@ import io.github.nku100.webui.data.PackageActions
 import io.github.nku100.webui.data.PackageRepository
 import io.github.nku100.webui.data.PlatformCommandRunner
 import io.github.nku100.webui.data.PlatformFileStore
+import io.github.nku100.webui.data.PlatformLogFileStore
 import io.github.nku100.webui.data.PlatformPackageInventory
 import io.github.nku100.webui.platform.PlatformBridge
 import io.github.nku100.webui.platform.RootAccess
@@ -34,7 +35,7 @@ class AppContainer(
                     scope = scope,
                 ),
                 logsController = LogsController(
-                    repository = LogRepository(PlatformFileStore),
+                    repository = LogRepository(PlatformLogFileStore),
                     toast = PlatformBridge::toast,
                     scope = scope,
                 ),
