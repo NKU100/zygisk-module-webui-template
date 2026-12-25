@@ -3,6 +3,18 @@ package io.github.nku100.webui.ui.component
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+/**
+ * Covers a collapsed search trigger with a non-focusable DOM surface so Android WebView receives
+ * native focus before the Compose search field requests the IME. A plain element avoids
+ * Chromium's touch adjustment retargeting nearby canvas controls to an editable input overlay.
+ */
+@Composable
+internal expect fun SearchImeFocusPrimer(
+    active: Boolean,
+    onActivate: () -> Unit,
+    modifier: Modifier = Modifier,
+)
+
 @Composable
 internal expect fun SearchClearFocusGuard(
     active: Boolean,
