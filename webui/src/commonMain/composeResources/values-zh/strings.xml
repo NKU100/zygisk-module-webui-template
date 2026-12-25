@@ -80,18 +80,18 @@
     <string name="search_logs">搜索日志…</string>
     <string name="filter">筛选</string>
     <string name="clear_logs">清空日志</string>
-    <string name="expand_log">展开日志</string>
-    <string name="collapse_log">收起日志</string>
     <string name="level_all">全部</string>
     <string name="loading">加载中…</string>
     <string name="error_prefix">错误：%1$s</string>
     <string name="no_matching_logs">没有匹配的日志。</string>
-    <string name="no_logs_yet">暂无日志。下拉刷新或在目标应用中触发活动。</string>
+    <string name="no_logs_title">暂无日志</string>
+    <string name="no_logs_yet">下拉刷新，或在目标应用中触发活动。</string>
     <string name="lines_count">%1$d 行</string>
 
     <!-- Search and shared actions -->
     <string name="cancel">取消</string>
     <string name="save">保存</string>
+    <string name="ok">确定</string>
     <string name="search">搜索</string>
     <string name="clear">清除</string>
     <string name="root_required">需要 root 授权</string>
