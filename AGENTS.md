@@ -48,8 +48,8 @@ Before editing, read this guide plus the relevant README, Gradle files, and scri
 
 Choose verification by the changed path:
 
-- **Android APK / Magisk path**: use a rooted Magisk AVD (or physical device) and verify the built APK.
-- **KernelSU WebView path**: verify packaged `webroot/` assets in KernelSU manager v3.3.2+ on a physical device.
+- **Android APK / Magisk path**: use a rooted Android AVD (or physical device) and verify the built APK.
+- **KernelSU WebView path**: verify packaged `webroot/` assets in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD.
 - **Browser preview**: not a supported target or verification path.
 
 Run the narrowest relevant build and tests first, then install the resulting artifact on the appropriate target when feasible. A successful compile or host test does not prove WebView integration.
@@ -63,7 +63,7 @@ For KernelSU WebView checks, confirm:
 - Config, `module.prop`, and log access through `ksu.io()`
 - Application inventory and icons through `ksu.pm()` and `ksu://icon/`
 
-Filter device logs to the relevant process and time window. When environment details affect the result, record Android API, ABI, system-image type, page size, root implementation, KernelSU version, and WebView version. Root AVD setup and staged-module guidance are in `.agents/skills/root-avd/SKILL.md`.
+Filter device logs to the relevant process and time window. When environment details affect the result, record Android API, ABI, system-image type, page size, root implementation, KernelSU version, and WebView version.
 
 ## Architecture
 
