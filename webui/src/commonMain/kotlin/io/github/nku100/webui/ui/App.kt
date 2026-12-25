@@ -37,6 +37,8 @@ import io.github.nku100.webui.ui.screen.BottomTab
 import io.github.nku100.webui.ui.screen.apps.AppProfileActions
 import io.github.nku100.webui.ui.screen.apps.AppProfilePage
 import io.github.nku100.webui.ui.screen.apps.AppProfileUiState
+import io.github.nku100.webui.ui.screen.logs.LogsActions
+import io.github.nku100.webui.ui.screen.logs.LogsRoute
 import io.github.nku100.webui.ui.screen.settings.AboutPage
 import io.github.nku100.webui.ui.screen.settings.ThemeSettingsActions
 import io.github.nku100.webui.ui.screen.settings.ThemeSettingsPage
@@ -66,9 +68,17 @@ fun App(viewModel: AppViewModel) {
     val mainPagerState = io.github.nku100.webui.ui.screen.rememberMainPagerState(pagerState, scope)
     val shellBackState = remember { ShellBackState(mainPagerState.selectedPage) }
     val appsSearchPanel = remember { SearchPanelState() }
-    val logsSearchPanel = remember { SearchPanelState() }
     val overlayBackState = remember { OverlayBackState() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val logsActions = remember(container.logsController) {
+        LogsActions(
+            onRefresh = container.logsController::refresh,
+            onClear = container.logsController::clear,
+            onQueryChanged = container.logsController::onQueryChanged,
+            onSelectLevel = container.logsController::selectLevel,
+            onClearSearch = container.logsController::clearSearch,
+        )
+    }
 
     LaunchedEffect(pagerState.currentPage) {
         mainPagerState.syncPage()
@@ -143,15 +153,22 @@ fun App(viewModel: AppViewModel) {
                             AppShell(
                                 moduleState = moduleState,
                                 appsState = appsState,
-                                logsState = logsState,
                                 moduleController = container.moduleController,
                                 appsController = container.appsController,
-                                logsController = container.logsController,
                                 pagerState = pagerState,
                                 mainPagerState = mainPagerState,
                                 appsSearchPanel = appsSearchPanel,
-                                logsSearchPanel = logsSearchPanel,
                                 shellBackState = shellBackState,
+                            )
+                        }
+                    }
+                    entry<Route.Logs> {
+                        GlassMenuHost {
+                            LogsRoute(
+                                state = logsState,
+                                actions = logsActions,
+                                onBack = { navigator.pop() },
+                                enableBlur = config.enableBlur,
                             )
                         }
                     }

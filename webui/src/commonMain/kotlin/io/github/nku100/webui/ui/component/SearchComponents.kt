@@ -265,6 +265,34 @@ fun SearchAnchor(
 }
 
 @Composable
+fun SearchTriggerButton(
+    label: String,
+    phase: SearchPanelPhase,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isActive: Boolean = true,
+) {
+    val currentOnClick by rememberUpdatedState(onClick)
+    Box(modifier = modifier) {
+        GlassIconButton(onClick = currentOnClick) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+                contentDescription = label,
+                modifier = Modifier.size(28.dp),
+                tint = colorScheme.onSurface,
+            )
+        }
+        if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
+            SearchImeFocusPrimer(
+                active = phase == SearchPanelPhase.Collapsed,
+                onActivate = currentOnClick,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
+@Composable
 fun SearchPanelOverlay(
     state: SearchPanelState,
     label: String,

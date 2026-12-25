@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nku100.webui.app.AppsController
 import io.github.nku100.webui.app.AppsState
-import io.github.nku100.webui.app.LogsController
-import io.github.nku100.webui.app.LogsState
 import io.github.nku100.webui.app.ModuleController
 import io.github.nku100.webui.app.ModuleState
 import io.github.nku100.webui.platform.awaitNextFrame
@@ -46,9 +44,6 @@ import io.github.nku100.webui.ui.screen.apps.AppsSearchOverlay
 import io.github.nku100.webui.ui.screen.home.HomeActions
 import io.github.nku100.webui.ui.screen.home.HomePage
 import io.github.nku100.webui.ui.screen.home.HomeUiState
-import io.github.nku100.webui.ui.screen.logs.LogsActions
-import io.github.nku100.webui.ui.screen.logs.LogsPage
-import io.github.nku100.webui.ui.screen.logs.LogsSearchOverlay
 import io.github.nku100.webui.ui.screen.settings.SettingsActions
 import io.github.nku100.webui.ui.screen.settings.SettingsPage
 import io.github.nku100.webui.ui.screen.settings.SettingsUiState
@@ -74,14 +69,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun AppShell(
     moduleState: ModuleState,
     appsState: AppsState,
-    logsState: LogsState,
     moduleController: ModuleController,
     appsController: AppsController,
-    logsController: LogsController,
     pagerState: PagerState,
     mainPagerState: MainPagerState,
     appsSearchPanel: SearchPanelState,
-    logsSearchPanel: SearchPanelState,
     shellBackState: ShellBackState,
 ) {
     val config = moduleState.config
@@ -92,7 +84,6 @@ fun AppShell(
     val navigator = LocalNavigator.current
 
     val appsScrollBehavior = MiuixScrollBehavior()
-    val logsScrollBehavior = MiuixScrollBehavior()
 
     val appsActions = remember(appsController, navigator) {
         AppsActions(
@@ -100,42 +91,23 @@ fun AppShell(
             onToggleShowSystemApps = appsController::toggleShowSystemApps,
             onQueryChanged = appsController::onQueryChanged,
             onClearSearch = appsController::clearSearch,
+            onUpdateSortConfig = appsController::updateSortConfig,
             onNavigateToProfile = { packageName ->
                 navigator.push(Route.AppProfile(packageName))
             },
-        )
-    }
-    val logsActions = remember(logsController) {
-        LogsActions(
-            onRefresh = logsController::refresh,
-            onClear = logsController::clear,
-            onQueryChanged = logsController::onQueryChanged,
-            onSelectLevel = logsController::selectLevel,
-            onClearSearch = logsController::clearSearch,
+            onOpenLogs = { navigator.push(Route.Logs) },
         )
     }
 
     val selectedPage = mainPagerState.selectedPage
     val appsSearchPhase = appsSearchPanel.phase
-    val logsSearchPhase = logsSearchPanel.phase
-    val activeSearchPhase = when (selectedPage) {
-        BottomTab.APPS.ordinal -> appsSearchPhase
-        BottomTab.LOGS.ordinal -> logsSearchPhase
-        else -> null
-    }
-    val hideBottomBar = activeSearchPhase?.hidesBottomBar() == true
+    val hideBottomBar = selectedPage == BottomTab.APPS.ordinal && appsSearchPhase.hidesBottomBar()
 
     SideEffect {
         shellBackState.update(
             selectedTab = selectedPage,
             appsSearchPhase = appsSearchPhase,
-            logsSearchPhase = logsSearchPhase,
-            onCollapseSearch = {
-                when (selectedPage) {
-                    BottomTab.APPS.ordinal -> appsSearchPanel.collapse()
-                    BottomTab.LOGS.ordinal -> logsSearchPanel.collapse()
-                }
-            },
+            onCollapseSearch = appsSearchPanel::collapse,
             onGoHome = { mainPagerState.animateToPage(BottomTab.HOME.ordinal) },
         )
     }
@@ -302,17 +274,6 @@ fun AppShell(
                                 isActive = isActive,
                             )
                         }
-                        BottomTab.LOGS -> {
-                            LogsPage(
-                                state = logsState,
-                                actions = logsActions,
-                                searchPanel = logsSearchPanel,
-                                bottomPadding = bottomPadding,
-                                scrollBehavior = logsScrollBehavior,
-                                enableBlur = config.enableBlur,
-                                isActive = isActive,
-                            )
-                        }
                         BottomTab.SETTINGS -> {
                             SettingsPage(
                                 uiState = SettingsUiState.fromConfig(
@@ -342,14 +303,6 @@ fun AppShell(
             bottomPadding = overlayBottomPadding,
             scrollBehavior = appsScrollBehavior,
             isActive = selectedPage == BottomTab.APPS.ordinal,
-        )
-        LogsSearchOverlay(
-            state = logsState,
-            actions = logsActions,
-            searchPanel = logsSearchPanel,
-            bottomPadding = overlayBottomPadding,
-            scrollBehavior = logsScrollBehavior,
-            isActive = selectedPage == BottomTab.LOGS.ordinal,
         )
     }
 }

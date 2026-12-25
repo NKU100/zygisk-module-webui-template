@@ -26,9 +26,23 @@ data class AppsState(
     val hasLoaded: Boolean = false,
     val isRefreshing: Boolean = false,
     val showSystemApps: Boolean = false,
+    val sortConfig: AppSortConfig = AppSortConfig(),
     val search: SearchDomainState = SearchDomainState(),
     val searchResults: List<PackageInfo> = emptyList(),
 )
+
+enum class AppSortType {
+    NAME,
+    PACKAGE_NAME,
+}
+
+data class AppSortConfig(
+    val sortType: AppSortType = AppSortType.NAME,
+    val reversed: Boolean = false,
+) {
+    fun withType(type: AppSortType): AppSortConfig = copy(sortType = type)
+    fun toggleReversed(): AppSortConfig = copy(reversed = !reversed)
+}
 
 class AppsController(
     private val packages: PackageRepository,
@@ -55,6 +69,16 @@ class AppsController(
     fun toggleShowSystemApps() {
         _state.update { current ->
             deriveState(current.copy(showSystemApps = !current.showSystemApps), current.targetPackages)
+        }
+    }
+
+    fun updateSortConfig(config: AppSortConfig) {
+        _state.update { current ->
+            if (current.sortConfig == config) {
+                current
+            } else {
+                deriveState(current.copy(sortConfig = config), current.targetPackages, resort = true)
+            }
         }
     }
 
@@ -94,7 +118,7 @@ class AppsController(
         try {
             val loaded = packages.listPackages()
             _state.update { current ->
-                val sorted = sortPackages(loaded, current.targetPackages)
+                val sorted = sortPackages(loaded, current.targetPackages, current.sortConfig)
                 deriveState(
                     current.copy(
                         packages = sorted,
@@ -126,13 +150,17 @@ class AppsController(
         targets: Set<String>,
         resort: Boolean = false,
     ): AppsState {
-        val sortedPackages = if (resort) sortPackages(state.packages, targets) else state.packages
+        val sortedPackages = if (resort) {
+            sortPackages(state.packages, targets, state.sortConfig)
+        } else {
+            state.packages
+        }
         val visible = filterDisplayPackages(sortedPackages, state.showSystemApps, targets)
         val query = state.search.query
         val results = if (query.isEmpty()) {
             emptyList()
         } else {
-            searchPackages(visible, query, targets)
+            searchPackages(visible, query, targets, state.sortConfig)
         }
         val search = if (query.isEmpty()) {
             state.search.cleared()
@@ -172,20 +200,30 @@ internal fun filterDisplayPackages(
 internal fun sortPackages(
     packages: List<PackageInfo>,
     targetPackages: Set<String>,
-): List<PackageInfo> = packages.sortedWith(
-    compareBy<PackageInfo> { if (it.packageName in targetPackages) 0 else 1 }
-        .thenBy { it.label.lowercase() }
-        .thenBy { it.packageName.lowercase() }
-)
+    sortConfig: AppSortConfig = AppSortConfig(),
+): List<PackageInfo> {
+    val sortComparator = when (sortConfig.sortType) {
+        AppSortType.NAME -> compareBy<PackageInfo> { it.label.lowercase() }
+            .thenBy { it.packageName.lowercase() }
+        AppSortType.PACKAGE_NAME -> compareBy<PackageInfo> { it.packageName.lowercase() }
+            .thenBy { it.label.lowercase() }
+    }
+    val orderedComparator = if (sortConfig.reversed) sortComparator.reversed() else sortComparator
+    return packages.sortedWith(
+        compareBy<PackageInfo> { if (it.packageName in targetPackages) 0 else 1 }
+            .then(orderedComparator)
+    )
+}
 
 internal fun searchPackages(
     packages: List<PackageInfo>,
     query: String,
     targetPackages: Set<String>,
+    sortConfig: AppSortConfig = AppSortConfig(),
 ): List<PackageInfo> {
     val filtered = packages.filter {
         it.label.contains(query, ignoreCase = true) ||
             it.packageName.contains(query, ignoreCase = true)
     }
-    return sortPackages(filtered, targetPackages)
+    return sortPackages(filtered, targetPackages, sortConfig)
 }

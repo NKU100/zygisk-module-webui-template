@@ -2,7 +2,6 @@
     <!-- BottomTab -->
     <string name="tab_home">Home</string>
     <string name="tab_apps">Apps</string>
-    <string name="tab_logs">Logs</string>
     <string name="tab_settings">Settings</string>
 
     <!-- HomePage -->
@@ -17,6 +16,10 @@
 
     <!-- AppsPage -->
     <string name="search_apps">Search apps…</string>
+    <string name="menu_sort">Sort</string>
+    <string name="sort_by_name">Application name</string>
+    <string name="sort_by_package_name">Package name</string>
+    <string name="sort_reverse">Reverse</string>
     <string name="show_system_apps">Show system apps</string>
     <string name="pull_to_refresh">Pull to refresh</string>
     <string name="release_to_refresh">Release to refresh</string>
@@ -73,21 +76,22 @@
     <string name="license_value">Multiple; see LICENSE and notices</string>
 
     <!-- LogsPage -->
+    <string name="logs_title">Logs</string>
     <string name="search_logs">Search logs…</string>
     <string name="filter">Filter</string>
     <string name="clear_logs">Clear logs</string>
-    <string name="expand_log">Expand log</string>
-    <string name="collapse_log">Collapse log</string>
     <string name="level_all">All</string>
     <string name="loading">Loading…</string>
     <string name="error_prefix">Error: %1$s</string>
     <string name="no_matching_logs">No matching logs.</string>
-    <string name="no_logs_yet">No logs yet. Tap refresh or trigger activity in a target app.</string>
+    <string name="no_logs_title">No logs yet</string>
+    <string name="no_logs_yet">Pull to refresh or trigger activity in a target app.</string>
     <string name="lines_count">%1$d lines</string>
 
     <!-- Search and shared actions -->
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
+    <string name="ok">OK</string>
     <string name="search">Search</string>
     <string name="clear">Clear</string>
     <string name="root_required">Root required</string>

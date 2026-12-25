@@ -16,17 +16,14 @@ class ShellBackState(initialSelectedTab: Int = 0) {
     var appsSearchPhase by mutableStateOf(SearchPanelPhase.Collapsed)
         private set
 
-    var logsSearchPhase by mutableStateOf(SearchPanelPhase.Collapsed)
-        private set
-
     private var collapseSearchAction: () -> Unit = {}
     private var goHomeAction: () -> Unit = {}
 
     val activeSearchPhase: SearchPanelPhase
-        get() = when (selectedTab) {
-            BottomTab.APPS.ordinal -> appsSearchPhase
-            BottomTab.LOGS.ordinal -> logsSearchPhase
-            else -> SearchPanelPhase.Collapsed
+        get() = if (selectedTab == BottomTab.APPS.ordinal) {
+            appsSearchPhase
+        } else {
+            SearchPanelPhase.Collapsed
         }
 
     val searchOpen: Boolean
@@ -36,13 +33,11 @@ class ShellBackState(initialSelectedTab: Int = 0) {
     fun update(
         selectedTab: Int,
         appsSearchPhase: SearchPanelPhase,
-        logsSearchPhase: SearchPanelPhase,
         onCollapseSearch: () -> Unit,
         onGoHome: () -> Unit,
     ) {
         if (this.selectedTab != selectedTab) this.selectedTab = selectedTab
         if (this.appsSearchPhase != appsSearchPhase) this.appsSearchPhase = appsSearchPhase
-        if (this.logsSearchPhase != logsSearchPhase) this.logsSearchPhase = logsSearchPhase
         collapseSearchAction = onCollapseSearch
         goHomeAction = onGoHome
     }

@@ -1,5 +1,7 @@
 package io.github.nku100.webui.ui.screen.logs
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,50 +27,58 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.back
 import io.github.nku100.webui.generated.resources.clear_logs
-import io.github.nku100.webui.generated.resources.collapse_log
 import io.github.nku100.webui.generated.resources.done
 import io.github.nku100.webui.generated.resources.error_prefix
-import io.github.nku100.webui.generated.resources.expand_log
 import io.github.nku100.webui.generated.resources.filter
 import io.github.nku100.webui.generated.resources.level_all
 import io.github.nku100.webui.generated.resources.lines_count
 import io.github.nku100.webui.generated.resources.loading
+import io.github.nku100.webui.generated.resources.logs_title
+import io.github.nku100.webui.generated.resources.no_logs_title
 import io.github.nku100.webui.generated.resources.no_logs_yet
 import io.github.nku100.webui.generated.resources.no_matching_logs
+import io.github.nku100.webui.generated.resources.ok
 import io.github.nku100.webui.generated.resources.pull_to_refresh
 import io.github.nku100.webui.generated.resources.refreshing
 import io.github.nku100.webui.generated.resources.release_to_refresh
+import io.github.nku100.webui.generated.resources.search
 import io.github.nku100.webui.generated.resources.search_logs
-import io.github.nku100.webui.generated.resources.tab_logs
 import io.github.nku100.webui.ui.component.GlassMenuButton
-import io.github.nku100.webui.ui.component.SearchAnchor
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
+import io.github.nku100.webui.ui.component.SearchTriggerButton
 import io.github.nku100.webui.ui.component.StatusTag
 import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
-import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
@@ -81,17 +91,22 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
-import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -103,14 +118,11 @@ fun LogsPage(
     searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
+    onBack: () -> Unit,
+    onLogClick: (LogLine) -> Unit,
     enableBlur: Boolean = false,
-    isActive: Boolean = true,
+    blurBackdrop: LayerBackdrop? = null,
 ) {
-    val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
-    val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
-    val searchContentScrolled by remember(scrollBehavior) {
-        derivedStateOf { scrollBehavior.state.visualContentOffset < -1f }
-    }
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val shouldAutoScrollToLatest by remember {
@@ -125,12 +137,7 @@ fun LogsPage(
         }
     }
 
-    val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
     val newestFirstLines = remember(state.visibleLines) { state.visibleLines.asReversed() }
-    LaunchedEffect(state.visibleLines) {
-        expandedLogIndex.value = null
-    }
-
     val levelOptions = listOf(null) + LogLevel.entries.toList()
     val levelLabels = listOf(stringResource(Res.string.level_all)) + LogLevel.entries.map {
         it.name.lowercase().replaceFirstChar { c -> c.uppercase() }
@@ -142,15 +149,38 @@ fun LogsPage(
         topBar = {
             SearchTopBarAnim(visible = searchPanelCollapsed) {
                 GlassTopAppBar(
-                    title = stringResource(Res.string.tab_logs),
+                    title = stringResource(Res.string.logs_title),
                     contentModifier = Modifier.topBarInsetsPadding(),
                     backdrop = blurBackdrop,
                     bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
                     progressiveBlur = enableBlur,
                     scrollBehavior = scrollBehavior,
                     defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
+                    navigationIcon = {
+                        GlassIconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                modifier = Modifier.size(28.dp),
+                                tint = colorScheme.onSurface,
+                                contentDescription = stringResource(Res.string.back),
+                            )
+                        }
+                    },
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SearchTriggerButton(
+                                label = stringResource(Res.string.search),
+                                phase = searchPanel.phase,
+                                onClick = searchPanel::expand,
+                            )
+                            GlassIconButton(onClick = actions.onClear) {
+                                Icon(
+                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                                    modifier = Modifier.size(28.dp),
+                                    tint = colorScheme.onSurface,
+                                    contentDescription = stringResource(Res.string.clear_logs),
+                                )
+                            }
                             GlassMenuButton(
                                 icon = MiuixIcons.Symbol.Filter.toImageVector(),
                                 contentDescription = stringResource(Res.string.filter),
@@ -172,14 +202,6 @@ fun LogsPage(
                                     )
                                 }
                             }
-                            GlassIconButton(onClick = actions.onClear) {
-                                Icon(
-                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
-                                    modifier = Modifier.size(28.dp),
-                                    tint = colorScheme.onSurface,
-                                    contentDescription = stringResource(Res.string.clear_logs),
-                                )
-                            }
                         }
                     },
                 )
@@ -190,126 +212,109 @@ fun LogsPage(
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        SearchAnchor(
-            state = searchPanel,
-            label = stringResource(Res.string.search_logs),
-            isActive = isActive,
-            isContentScrolled = searchContentScrolled,
-            topPadding = dynamicTopPadding,
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding(),
-                start = innerPadding.calculateStartPadding(layoutDirection),
-                end = innerPadding.calculateEndPadding(layoutDirection),
+        val contentPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding() + 6.dp,
+            start = innerPadding.calculateStartPadding(layoutDirection),
+            end = innerPadding.calculateEndPadding(layoutDirection),
+        )
+        PullToRefresh(
+            isRefreshing = state.isRefreshing,
+            pullToRefreshState = pullToRefreshState,
+            onRefresh = actions.onRefresh,
+            refreshTexts = listOf(
+                stringResource(Res.string.pull_to_refresh),
+                stringResource(Res.string.release_to_refresh),
+                stringResource(Res.string.refreshing),
+                stringResource(Res.string.done),
             ),
-            blurBackdrop = blurBackdrop,
-            enableBlur = enableBlur,
-        ) { boxHeight ->
-            val chipTopPadding = innerPadding.calculateTopPadding() + boxHeight.value + 6.dp
-            PullToRefresh(
-                isRefreshing = state.isRefreshing,
-                pullToRefreshState = pullToRefreshState,
-                onRefresh = actions.onRefresh,
-                refreshTexts = listOf(
-                    stringResource(Res.string.pull_to_refresh),
-                    stringResource(Res.string.release_to_refresh),
-                    stringResource(Res.string.refreshing),
-                    stringResource(Res.string.done),
-                ),
-                contentPadding = PaddingValues(
-                    top = chipTopPadding,
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                ),
+            contentPadding = contentPadding,
+        ) {
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .scrollEndHaptic()
+                    .overScrollVertical()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                contentPadding = contentPadding,
+                overscrollEffect = null,
             ) {
-                LazyColumn(
-                    state = lazyListState,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .scrollEndHaptic()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
-                    contentPadding = PaddingValues(
-                        top = chipTopPadding,
-                        start = innerPadding.calculateStartPadding(layoutDirection),
-                        end = innerPadding.calculateEndPadding(layoutDirection),
-                    ),
-                    overscrollEffect = null,
-                ) {
-                    if (state.selectedLevel != null) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                StatusTag(
-                                    label = "≥ ${state.selectedLevel.name}",
-                                    backgroundColor = levelColor(state.selectedLevel).copy(alpha = 0.15f),
-                                    contentColor = levelColor(state.selectedLevel),
-                                )
-                            }
+                if (state.selectedLevel != null) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatusTag(
+                                label = "≥ ${state.selectedLevel.name}",
+                                backgroundColor = levelColor(state.selectedLevel).copy(alpha = 0.15f),
+                                contentColor = levelColor(state.selectedLevel),
+                            )
                         }
                     }
-
-                    when {
-                        state.isLoading -> {
-                            item { LogMessageCard(message = stringResource(Res.string.loading)) }
-                        }
-                        state.errorMessage != null -> {
-                            item {
-                                LogMessageCard(
-                                    message = stringResource(
-                                        Res.string.error_prefix,
-                                        state.errorMessage.orEmpty(),
-                                    )
-                                )
-                            }
-                        }
-                        state.visibleLines.isEmpty() -> {
-                            item {
-                                LogMessageCard(
-                                    message = if (state.search.query.isNotBlank() ||
-                                        state.selectedLevel != null
-                                    ) {
-                                        stringResource(Res.string.no_matching_logs)
-                                    } else {
-                                        stringResource(Res.string.no_logs_yet)
-                                    }
-                                )
-                            }
-                        }
-                        else -> {
-                            item {
-                                SmallTitle(
-                                    text = stringResource(
-                                        Res.string.lines_count,
-                                        state.visibleLines.size,
-                                    )
-                                )
-                            }
-                            itemsIndexed(
-                                items = newestFirstLines,
-                                key = { index, _ -> newestFirstLines.lastIndex - index },
-                            ) { index, line ->
-                                LogLineItem(
-                                    line = line,
-                                    isExpanded = expandedLogIndex.value == index,
-                                    onClick = {
-                                        expandedLogIndex.value = toggleExpandedLog(
-                                            expandedLogIndex.value,
-                                            index,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    item { Spacer(Modifier.height(bottomPadding)) }
                 }
+
+                when {
+                    state.isLoading -> {
+                        item {
+                            LogMessageCard(
+                                title = stringResource(Res.string.loading),
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
+                    state.errorMessage != null -> {
+                        item {
+                            LogMessageCard(
+                                title = stringResource(
+                                    Res.string.error_prefix,
+                                    state.errorMessage.orEmpty(),
+                                ),
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
+                    state.visibleLines.isEmpty() -> {
+                        item {
+                            val isFiltered = state.search.query.isNotBlank() ||
+                                state.selectedLevel != null
+                            LogMessageCard(
+                                title = if (isFiltered) {
+                                    stringResource(Res.string.no_matching_logs)
+                                } else {
+                                    stringResource(Res.string.no_logs_title)
+                                },
+                                summary = if (isFiltered) null else stringResource(Res.string.no_logs_yet),
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
+                    else -> {
+                        item {
+                            SmallTitle(
+                                text = stringResource(
+                                    Res.string.lines_count,
+                                    state.visibleLines.size,
+                                )
+                            )
+                        }
+                        itemsIndexed(
+                            items = newestFirstLines,
+                            key = { index, _ -> newestFirstLines.lastIndex - index },
+                        ) { _, line ->
+                            LogLineItem(
+                                line = line,
+                                onClick = { onLogClick(line) },
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(Modifier.height(bottomPadding)) }
             }
         }
     }
@@ -322,14 +327,10 @@ fun LogsSearchOverlay(
     searchPanel: SearchPanelState,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
-    isActive: Boolean = true,
+    onLogClick: (LogLine) -> Unit,
 ) {
     val dynamicTopPadding = rememberSearchBarTopPadding(scrollBehavior)
-    val expandedLogIndex = remember { mutableStateOf<Int?>(null) }
     val newestFirstLines = remember(state.visibleLines) { state.visibleLines.asReversed() }
-    LaunchedEffect(state.visibleLines) {
-        expandedLogIndex.value = null
-    }
     val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
 
     SearchPanelOverlay(
@@ -338,7 +339,7 @@ fun LogsSearchOverlay(
         query = state.search.query,
         onQueryChange = actions.onQueryChanged,
         resultStatus = state.search.resultStatus,
-        isActive = isActive,
+        isActive = true,
         onCancel = { searchPanel.collapse() },
         defaultContent = {},
         resultContent = {
@@ -351,12 +352,15 @@ fun LogsSearchOverlay(
                 when {
                     state.visibleLines.isEmpty() -> {
                         item {
+                            val isFiltered = state.search.query.isNotBlank()
                             LogMessageCard(
-                                message = if (state.search.query.isNotBlank()) {
+                                title = if (isFiltered) {
                                     stringResource(Res.string.no_matching_logs)
                                 } else {
-                                    stringResource(Res.string.no_logs_yet)
-                                }
+                                    stringResource(Res.string.no_logs_title)
+                                },
+                                summary = if (isFiltered) null else stringResource(Res.string.no_logs_yet),
+                                modifier = Modifier.fillParentMaxSize(),
                             )
                         }
                     }
@@ -364,16 +368,10 @@ fun LogsSearchOverlay(
                         itemsIndexed(
                             items = newestFirstLines,
                             key = { index, _ -> newestFirstLines.lastIndex - index },
-                        ) { index, line ->
+                        ) { _, line ->
                             LogLineItem(
                                 line = line,
-                                isExpanded = expandedLogIndex.value == index,
-                                onClick = {
-                                    expandedLogIndex.value = toggleExpandedLog(
-                                        expandedLogIndex.value,
-                                        index,
-                                    )
-                                },
+                                onClick = { onLogClick(line) },
                             )
                         }
                     }
@@ -387,112 +385,147 @@ fun LogsSearchOverlay(
 }
 
 @Composable
-private fun LogLineItem(line: LogLine, isExpanded: Boolean, onClick: () -> Unit) {
-    val hasOverflow = remember(line.raw) { mutableStateOf(false) }
+private fun LogLineItem(
+    line: LogLine,
+    onClick: () -> Unit,
+) {
     val displayText = line.displayText()
-    val processMetadata = line.processMetadata()
-    val showExpandIcon = hasOverflow.value || isExpanded
+    val layoutDirection = LocalLayoutDirection.current
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .padding(bottom = 4.dp),
-        onClick = { if (isExpanded || hasOverflow.value) onClick() },
+            .padding(bottom = 12.dp),
+        onClick = onClick,
         showIndication = true,
+        insideMargin = PaddingValues(16.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                StatusTag(
-                    label = line.level.name.take(1),
-                    backgroundColor = levelColor(line.level).copy(alpha = 0.15f),
-                    contentColor = levelColor(line.level),
+                Text(
+                    text = line.displayTitle(),
+                    modifier = Modifier.basicMarquee(),
+                    fontWeight = FontWeight(550),
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
                 )
-                if (line.tag.isNotBlank()) {
-                    Text(
-                        text = line.tag,
-                        modifier = Modifier.weight(1f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                if (showExpandIcon) {
-                    Icon(
-                        imageVector = if (isExpanded) {
-                            MiuixIcons.Symbol.ExpandLess.toImageVector()
-                        } else {
-                            MiuixIcons.Symbol.ExpandMore1.toImageVector()
-                        },
-                        tint = colorScheme.onSurfaceVariantSummary,
-                        contentDescription = stringResource(
-                            if (isExpanded) Res.string.collapse_log else Res.string.expand_log
-                        ),
-                    )
-                }
-            }
-            if (displayText.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                SelectionContainer {
+                if (displayText.isNotBlank()) {
                     Text(
                         text = displayText,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = colorScheme.onSurfaceVariantSummary,
                         lineHeight = 16.sp,
-                        maxLines = if (isExpanded) Int.MAX_VALUE else 2,
-                        onTextLayout = { layoutResult ->
-                            hasOverflow.value = layoutResult.hasVisualOverflow
-                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            if (line.timestamp != null || processMetadata.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    line.timestamp?.let {
-                        Text(
-                            text = it,
-                            fontSize = 10.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            softWrap = false,
+                line.timestamp?.let {
+                    Text(
+                        text = it,
+                        modifier = Modifier.basicMarquee(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight(550),
+                        color = colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StatusTag(
+                        label = line.level.name.take(1),
+                        backgroundColor = levelColor(line.level).copy(alpha = 0.15f),
+                        contentColor = levelColor(line.level),
+                    )
+                    line.pid?.takeIf { it.isNotBlank() }?.let { pid ->
+                        StatusTag(
+                            label = "PID $pid",
+                            backgroundColor = colorScheme.secondaryContainer,
+                            contentColor = colorScheme.onSecondaryContainer,
                         )
                     }
-                    if (processMetadata.isNotBlank()) {
-                        Text(
-                            text = processMetadata,
-                            fontSize = 10.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            softWrap = false,
+                    line.tid?.takeIf { it.isNotBlank() }?.let { tid ->
+                        StatusTag(
+                            label = "TID $tid",
+                            backgroundColor = colorScheme.tertiaryContainer,
+                            contentColor = colorScheme.onTertiaryContainer,
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                 }
             }
+            Image(
+                modifier = Modifier
+                    .graphicsLayer {
+                        if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
+                    }
+                    .padding(start = 8.dp)
+                    .size(width = 10.dp, height = 16.dp),
+                imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(colorScheme.onSurfaceVariantActions),
+            )
         }
     }
 }
 
 @Composable
-private fun LogMessageCard(message: String) {
+internal fun LogDetailDialog(
+    line: LogLine?,
+    backdrop: LayerBackdrop?,
+    onDismiss: () -> Unit,
+) {
+    var lastLine by remember { mutableStateOf<LogLine?>(null) }
+    if (line != null) lastLine = line
+    val displayLine = lastLine ?: return
+
+    GlassDialog(
+        backdrop = backdrop,
+        show = line != null,
+        title = displayLine.displayTitle(),
+        onDismissRequest = onDismiss,
+        content = {
+            Column {
+                SelectionContainer(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = displayLine.detailText(),
+                        fontSize = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorScheme.onSurface,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                GlassDialogButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismiss,
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.ok),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun LogMessageCard(
+    title: String,
+    modifier: Modifier,
+    summary: String? = null,
+) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 48.dp),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -503,10 +536,24 @@ private fun LogMessageCard(message: String) {
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             Text(
-                text = message,
-                fontSize = 14.sp,
+                text = title,
+                fontSize = 17.sp,
+                fontWeight = FontWeight(550),
                 color = colorScheme.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
             )
+            if (summary != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = summary,
+                    fontSize = 14.sp,
+                    color = colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
         }
     }
 }
