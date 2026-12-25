@@ -61,9 +61,21 @@ expect object PlatformBridge {
     /** Read text content from a file path. */
     suspend fun readFile(path: String): String
 
+    /** Read the last [maxLines] lines of a text file. */
+    suspend fun readFileTail(path: String, maxLines: Int): String
+
     /** Whether a file or directory exists at the supplied path. */
     suspend fun fileExists(path: String): Boolean
 
+    /** List entry names in a directory. */
+    suspend fun listDirectory(path: String): List<String>
+
     /** Write text content to a file path. */
     suspend fun writeFile(path: String, content: String)
+
+    /** Truncate a file to empty. */
+    suspend fun clearFile(path: String)
+
+    /** Delete a file path. */
+    suspend fun deleteFile(path: String)
 }

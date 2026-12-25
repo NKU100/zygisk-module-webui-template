@@ -55,12 +55,14 @@ import androidx.compose.ui.unit.sp
 import io.github.nku100.webui.generated.resources.Res
 import io.github.nku100.webui.generated.resources.back
 import io.github.nku100.webui.generated.resources.clear_logs
+import io.github.nku100.webui.generated.resources.delete_logs
 import io.github.nku100.webui.generated.resources.done
 import io.github.nku100.webui.generated.resources.error_prefix
 import io.github.nku100.webui.generated.resources.filter
 import io.github.nku100.webui.generated.resources.level_all
 import io.github.nku100.webui.generated.resources.lines_count
 import io.github.nku100.webui.generated.resources.loading
+import io.github.nku100.webui.generated.resources.log_date
 import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.no_logs_title
 import io.github.nku100.webui.generated.resources.no_logs_yet
@@ -78,6 +80,7 @@ import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.SearchTriggerButton
 import io.github.nku100.webui.ui.component.StatusTag
+import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
 import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
@@ -96,6 +99,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -125,6 +129,11 @@ fun LogsPage(
 ) {
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
+    var pageMenuExpanded by remember { mutableStateOf(false) }
+    val pageLabels = remember(state.pages) { state.pages.map { it.displayName } }
+    val selectedPageIndex = state.pages.indexOfFirst { it.path == state.selectedPage?.path }
+    val isLatestPage = state.selectedPage != null &&
+        state.pages.firstOrNull()?.path == state.selectedPage.path
     val shouldAutoScrollToLatest by remember {
         derivedStateOf {
             val firstVisible = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
@@ -134,6 +143,11 @@ fun LogsPage(
     LaunchedEffect(state.visibleLines) {
         if (state.visibleLines.isNotEmpty() && shouldAutoScrollToLatest) {
             lazyListState.animateScrollToItem(0)
+        }
+    }
+    LaunchedEffect(state.selectedPage?.path) {
+        if (state.selectedPage != null) {
+            lazyListState.scrollToItem(0)
         }
     }
 
@@ -173,12 +187,20 @@ fun LogsPage(
                                 phase = searchPanel.phase,
                                 onClick = searchPanel::expand,
                             )
-                            GlassIconButton(onClick = actions.onClear) {
+                            GlassIconButton(
+                                onClick = { if (state.selectedPage != null) actions.onClear() },
+                            ) {
                                 Icon(
                                     imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                     modifier = Modifier.size(28.dp),
                                     tint = colorScheme.onSurface,
-                                    contentDescription = stringResource(Res.string.clear_logs),
+                                    contentDescription = stringResource(
+                                        if (state.selectedPage != null && !isLatestPage) {
+                                            Res.string.delete_logs
+                                        } else {
+                                            Res.string.clear_logs
+                                        },
+                                    ),
                                 )
                             }
                             GlassMenuButton(
@@ -240,6 +262,28 @@ fun LogsPage(
                 contentPadding = contentPadding,
                 overscrollEffect = null,
             ) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        TrackOverlayBackDepth(pageMenuExpanded)
+                        GlassDropdownPreference(
+                            backdrop = blurBackdrop,
+                            title = stringResource(Res.string.log_date),
+                            items = pageLabels,
+                            enabled = state.pages.isNotEmpty(),
+                            selectedIndex = selectedPageIndex,
+                            onExpandedChange = { pageMenuExpanded = it },
+                            onSelectedIndexChange = { index ->
+                                state.pages.getOrNull(index)?.let(actions.onSelectPage)
+                            },
+                        )
+                    }
+                }
+
                 if (state.selectedLevel != null) {
                     item {
                         Row(
@@ -280,8 +324,9 @@ fun LogsPage(
                     }
                     state.visibleLines.isEmpty() -> {
                         item {
-                            val isFiltered = state.search.query.isNotBlank() ||
-                                state.selectedLevel != null
+                            val isFiltered = state.selectedPage != null &&
+                                (state.search.query.isNotBlank() ||
+                                    state.selectedLevel != null)
                             LogMessageCard(
                                 title = if (isFiltered) {
                                     stringResource(Res.string.no_matching_logs)

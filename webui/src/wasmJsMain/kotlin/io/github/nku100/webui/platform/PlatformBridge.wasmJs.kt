@@ -128,6 +128,62 @@ private external fun ksuPmGetPackagesInfoJs(bridge: JsAny, namesJson: String): S
 @JsFun("(bridge, path) => bridge.io.File(path).exists()")
 private external fun ksuFileExistsJs(bridge: JsAny, path: String): Boolean
 
+@JsFun("(bridge, path) => bridge.io.File(path).list()")
+private external fun ksuListDirectoryJs(bridge: JsAny, path: String): String
+
+@JsFun("(bridge, path) => bridge.io.File(path).clear()")
+private external fun ksuClearFileJs(bridge: JsAny, path: String): Boolean
+
+@JsFun("(bridge, path) => bridge.io.File(path).delete()")
+private external fun ksuDeleteFileJs(bridge: JsAny, path: String): Boolean
+
+@JsFun("""
+(bridge, path, maxLines) => {
+    const reader = bridge.randomAccessFile || (bridge.randomAccessFile = bridge.io.RandomAccessFile());
+    const id = reader.open(path, 'r');
+    if (!id) {
+        throw new Error('Failed to open log file: ' + path);
+    }
+    try {
+        const length = Number(reader.length(id));
+        if (!Number.isFinite(length) || length <= 0) return '';
+        const limit = Math.max(1, maxLines | 0);
+        const chunks = [];
+        let position = length;
+        let newlines = 0;
+        while (position > 0 && newlines <= limit) {
+            const size = Math.min(65536, position);
+            position -= size;
+            if (!reader.seek(id, position)) break;
+            const encoded = reader.readBytes(id, size);
+            if (!encoded) break;
+            const binary = atob(encoded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            for (let i = bytes.length - 1; i >= 0; i--) {
+                if (bytes[i] === 10) newlines++;
+            }
+            chunks.push(bytes);
+        }
+        chunks.reverse();
+        let total = 0;
+        for (const chunk of chunks) total += chunk.length;
+        const combined = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.length;
+        }
+        return new TextDecoder('utf-8').decode(combined);
+    } finally {
+        reader.close(id);
+    }
+}
+""")
+private external fun ksuReadFileTailJs(bridge: JsAny, path: String, maxLines: Int): String
+
 @JsFun("""
 (bridge, path) => {
     const input = bridge.fileInputStream || (bridge.fileInputStream = bridge.io.FileInputStream());
@@ -283,10 +339,28 @@ actual object PlatformBridge {
     actual suspend fun readFile(path: String): String =
         readBytesChunked(WebViewFileInput, path) { yield() }.decodeToString()
 
+    actual suspend fun readFileTail(path: String, maxLines: Int): String =
+        tailLinesText(ksuReadFileTailJs(requireKsuBridge(), path, maxLines), maxLines)
+
     actual suspend fun fileExists(path: String): Boolean =
         ksuFileExistsJs(requireKsuBridge(), path)
 
+    actual suspend fun listDirectory(path: String): List<String> =
+        Json.decodeFromString(ksuListDirectoryJs(requireKsuBridge(), path))
+
     actual suspend fun writeFile(path: String, content: String) {
         writeBytesChunked(WebViewFileOutput, path, content.encodeToByteArray()) { yield() }
+    }
+
+    actual suspend fun clearFile(path: String) {
+        if (!ksuClearFileJs(requireKsuBridge(), path)) {
+            throw IllegalStateException("Failed to clear $path")
+        }
+    }
+
+    actual suspend fun deleteFile(path: String) {
+        if (!ksuDeleteFileJs(requireKsuBridge(), path)) {
+            throw IllegalStateException("Failed to delete $path")
+        }
     }
 }

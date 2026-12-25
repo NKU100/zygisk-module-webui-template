@@ -86,6 +86,9 @@ actual object PlatformBridge {
         result.stdout
     }
 
+    actual suspend fun readFileTail(path: String, maxLines: Int): String =
+        tailLinesText(readFile(path), maxLines)
+
     actual suspend fun fileExists(path: String): Boolean = withContext(Dispatchers.IO) {
         val result = exec("test -e ${shellEscape(path)}")
         when (result.errno) {
@@ -97,6 +100,17 @@ actual object PlatformBridge {
         }
     }
 
+    actual suspend fun listDirectory(path: String): List<String> = withContext(Dispatchers.IO) {
+        val result = exec("ls -1 ${shellEscape(path)}")
+        if (result.errno != 0) {
+            if (!fileExists(path)) return@withContext emptyList()
+            throw IllegalStateException(
+                "Failed to list $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
+            )
+        }
+        result.stdout.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    }
+
     actual suspend fun writeFile(path: String, content: String) {
         withContext(Dispatchers.IO) {
             val escaped = content.replace("'", "'\\''")
@@ -104,6 +118,21 @@ actual object PlatformBridge {
             if (result.errno != 0) {
                 throw IllegalStateException(
                     "Failed to write $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
+                )
+            }
+        }
+    }
+
+    actual suspend fun clearFile(path: String) {
+        writeFile(path, "")
+    }
+
+    actual suspend fun deleteFile(path: String) {
+        withContext(Dispatchers.IO) {
+            val result = exec("rm -f ${shellEscape(path)}")
+            if (result.errno != 0) {
+                throw IllegalStateException(
+                    "Failed to delete $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
                 )
             }
         }

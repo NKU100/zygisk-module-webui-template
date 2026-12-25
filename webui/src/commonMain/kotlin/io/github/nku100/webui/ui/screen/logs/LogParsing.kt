@@ -7,7 +7,7 @@ typealias LogLine = io.github.nku100.webui.data.LogLine
 typealias LogLevel = io.github.nku100.webui.data.LogLevel
 
 private val REGEX_THREADTIME = Regex(
-    """^(\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEFS])\s+(\S+)\s*:\s*(.*)$"""
+    """^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEFS])\s+(\S+)\s*:\s*(.*)$"""
 )
 private val REGEX_BRIEF = Regex("""^([VDIWEFS])/(\S+?)\(\s*(\d+)\):\s*(.*)$""")
 private val REGEX_TAG = Regex("""^([VDIWEFS])/(\S+?):\s*(.*)$""")
