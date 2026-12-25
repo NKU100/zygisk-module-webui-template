@@ -204,6 +204,8 @@ fun SearchAnchor(
     val boxHeight = remember { mutableStateOf(0.dp) }
     val currentOnExpand by rememberUpdatedState(onExpand)
     val phase = state.phase
+    val currentIsActive by rememberUpdatedState(isActive)
+    val currentPhase by rememberUpdatedState(phase)
     val glassProgress = animateFloatAsState(
         targetValue = if (enableBlur && isContentScrolled && blurBackdrop != null) 1f else 0f,
         animationSpec = tween(450, easing = LinearEasing),
@@ -228,6 +230,9 @@ fun SearchAnchor(
             }
             .pointerInput(Unit) {
                 detectTapGestures {
+                    if (currentIsActive && currentPhase == SearchPanelPhase.Collapsed) {
+                        primeSearchImeFocus()
+                    }
                     state.expand()
                     currentOnExpand()
                 }
@@ -240,16 +245,6 @@ fun SearchAnchor(
             blurBackdrop = blurBackdrop,
             glassProgress = glassProgress,
         )
-        if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
-            SearchImeFocusPrimer(
-                active = phase == SearchPanelPhase.Collapsed,
-                onActivate = {
-                    state.expand()
-                    currentOnExpand()
-                },
-                modifier = Modifier.matchParentSize(),
-            )
-        }
     }
     Box {
         AnimatedVisibility(
@@ -273,22 +268,21 @@ fun SearchTriggerButton(
     isActive: Boolean = true,
 ) {
     val currentOnClick by rememberUpdatedState(onClick)
-    Box(modifier = modifier) {
-        GlassIconButton(onClick = currentOnClick) {
-            Icon(
-                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
-                contentDescription = label,
-                modifier = Modifier.size(28.dp),
-                tint = colorScheme.onSurface,
-            )
-        }
-        if (isActive && (phase == SearchPanelPhase.Collapsed || phase == SearchPanelPhase.Expanding)) {
-            SearchImeFocusPrimer(
-                active = phase == SearchPanelPhase.Collapsed,
-                onActivate = currentOnClick,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
+    GlassIconButton(
+        onClick = {
+            if (isActive && phase == SearchPanelPhase.Collapsed) {
+                primeSearchImeFocus()
+            }
+            currentOnClick()
+        },
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+            contentDescription = label,
+            modifier = Modifier.size(28.dp),
+            tint = colorScheme.onSurface,
+        )
     }
 }
 

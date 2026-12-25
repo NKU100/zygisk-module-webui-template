@@ -29,7 +29,7 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
   - App-name or package-name sorting with reverse order, system app filter, pull-to-refresh, and application inventory from `ksu.pm()` or Android PackageManager
   - Per-app target switch, log level, stack-trace setting, custom log tag, note, and launch / force-stop / restart actions
 - **Logs and configuration**
-  - Log reader opened from the Apps top bar, with date pages, level filtering, top-bar search, selectable detail dialogs, pull-to-refresh, and page clear/delete
+  - Log reader opened from the Apps top bar, with dated log files, level filtering, top-bar search, selectable detail dialogs, pull-to-refresh, and file clear/delete
   - `ModuleConfig` stored as JSON with the existing field names and defaults
 - **Bundled CJK font** — NotoSansSC WOFF2 subset loaded through Compose Resources
 - **GitHub Actions CI/CD** with automatic release packaging

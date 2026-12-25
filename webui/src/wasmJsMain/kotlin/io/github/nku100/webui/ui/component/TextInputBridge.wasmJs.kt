@@ -187,57 +187,46 @@ internal object WebViewTextInputBridge {
 
 private const val ClearTapSlopPx = 8
 
-@Composable
-internal actual fun SearchImeFocusPrimer(
-    active: Boolean,
-    onActivate: () -> Unit,
-    modifier: Modifier,
-) {
+@JsFun(
+    """() => {
+        const id = 'webview-search-ime-primer';
+        let field = document.getElementById(id);
+        if (!field) {
+            field = document.createElement('input');
+            field.id = id;
+            field.type = 'text';
+            field.setAttribute('inputmode', 'search');
+            field.setAttribute('enterkeyhint', 'search');
+            field.setAttribute('autocomplete', 'off');
+            field.setAttribute('autocorrect', 'off');
+            field.setAttribute('autocapitalize', 'off');
+            field.setAttribute('spellcheck', 'false');
+            field.setAttribute('aria-hidden', 'true');
+            field.setAttribute('tabindex', '-1');
+            Object.assign(field.style, {
+                position: 'fixed', left: '0px', top: '0px',
+                width: '1px', height: '1px', padding: '0', margin: '0',
+                border: '0', outline: '0', opacity: '0',
+                pointerEvents: 'none', background: 'transparent',
+                color: 'transparent', caretColor: 'transparent',
+                fontSize: '16px'
+            });
+            field.addEventListener('blur', () => field.remove(), { once: true });
+            document.body.append(field);
+            window.setTimeout(() => {
+                if (document.activeElement === field) field.blur();
+                field.remove();
+            }, 1500);
+        }
+        field.focus();
+    }"""
+)
+private external fun primeSearchImeFocusJs()
+
+internal actual fun primeSearchImeFocus() {
     if (!WebViewTextInputBridge.isAndroidWebView()) return
     WebViewTextInputBridge.ensureTracking()
-
-    val currentActive by rememberUpdatedState(active)
-    val currentOnActivate by rememberUpdatedState(onActivate)
-
-    HtmlElementView(
-        factory = {
-            (document.createElement("input") as HTMLInputElement).apply {
-                setAttribute("type", "text")
-                setAttribute("inputmode", "search")
-                setAttribute("enterkeyhint", "search")
-                setAttribute("autocomplete", "off")
-                setAttribute("autocorrect", "off")
-                setAttribute("autocapitalize", "off")
-                setAttribute("spellcheck", "false")
-                setAttribute("aria-hidden", "true")
-                setAttribute("tabindex", "-1")
-                style.setProperty("width", "100%")
-                style.setProperty("height", "100%")
-                style.setProperty("padding", "0")
-                style.setProperty("margin", "0")
-                style.setProperty("border", "0")
-                style.setProperty("outline", "0")
-                style.setProperty("opacity", "0")
-                style.setProperty("background", "transparent")
-                style.setProperty("color", "transparent")
-                style.setProperty("caret-color", "transparent")
-                style.setProperty("font-size", "16px")
-                style.setProperty("pointer-events", if (currentActive) "auto" else "none")
-
-                addEventListener("focus", {
-                    if (currentActive && !hasAttribute("data-ime-primer-activated")) {
-                        setAttribute("data-ime-primer-activated", "true")
-                        style.setProperty("pointer-events", "none")
-                        currentOnActivate()
-                    }
-                })
-            }
-        },
-        modifier = modifier,
-        update = { input ->
-            input.style.setProperty("pointer-events", if (active) "auto" else "none")
-        },
-    )
+    primeSearchImeFocusJs()
 }
 
 @Composable

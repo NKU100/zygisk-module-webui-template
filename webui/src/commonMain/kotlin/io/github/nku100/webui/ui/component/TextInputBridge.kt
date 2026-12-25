@@ -4,18 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
-internal expect fun SearchImeFocusPrimer(
-    active: Boolean,
-    onActivate: () -> Unit,
-    modifier: Modifier = Modifier,
-)
-
-@Composable
 internal expect fun SearchClearFocusGuard(
     active: Boolean,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 )
+
+/**
+ * Focuses a non-interactive DOM input so Android WebView opens the IME before the Compose field
+ * takes over. Keeping it out of hit testing avoids stealing taps from adjacent toolbar buttons.
+ */
+internal expect fun primeSearchImeFocus()
 
 @Composable
 internal expect fun EditableInputField(
