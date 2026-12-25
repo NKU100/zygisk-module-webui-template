@@ -236,10 +236,14 @@ fun LogsPage(
         val layoutDirection = LocalLayoutDirection.current
         val contentPadding = PaddingValues(
             top = innerPadding.calculateTopPadding() + 6.dp,
-            start = innerPadding.calculateStartPadding(layoutDirection),
-            end = innerPadding.calculateEndPadding(layoutDirection),
         )
         PullToRefresh(
+            modifier = Modifier
+                .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                ),
             isRefreshing = state.isRefreshing,
             pullToRefreshState = pullToRefreshState,
             onRefresh = actions.onRefresh,
@@ -257,8 +261,7 @@ fun LogsPage(
                     .fillMaxHeight()
                     .scrollEndHaptic()
                     .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = contentPadding,
                 overscrollEffect = null,
             ) {
