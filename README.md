@@ -145,8 +145,8 @@ The native module builds `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and `riscv
 ### 6. Verify
 
 - **Host logic**: run `./gradlew :webui:testAndroidHostTest`
-- **Android APK**: install `webui-app-debug.apk` on a rooted Magisk AVD or physical device
-- **KernelSU WebUI**: package the module ZIP and run it in KernelSU manager v3.3.2+ on a physical device
+- **Android APK**: install `webui-app-debug.apk` on a rooted Android AVD or physical device
+- **KernelSU WebUI**: package the module ZIP and run it in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD
 
 Browser preview is not a supported verification path. Embedded WebUI must be checked with the packaged assets in the intended KernelSU WebView host, including asset loading, JavaScript errors, IME behavior, back navigation, and visual output.
 
