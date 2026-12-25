@@ -5,18 +5,13 @@ import androidx.compose.ui.Modifier
 import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
-internal actual fun SearchImeFocusPrimer(
-    active: Boolean,
-    onActivate: () -> Unit,
-    modifier: Modifier,
-) = Unit
-
-@Composable
 internal actual fun SearchClearFocusGuard(
     active: Boolean,
     onClear: () -> Unit,
     modifier: Modifier,
 ) = Unit
+
+internal actual fun primeSearchImeFocus() = Unit
 
 @Composable
 internal actual fun EditableInputField(
