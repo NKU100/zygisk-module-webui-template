@@ -62,7 +62,7 @@ import io.github.nku100.webui.generated.resources.filter
 import io.github.nku100.webui.generated.resources.level_all
 import io.github.nku100.webui.generated.resources.lines_count
 import io.github.nku100.webui.generated.resources.loading
-import io.github.nku100.webui.generated.resources.log_date
+import io.github.nku100.webui.generated.resources.log_files
 import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.no_logs_title
 import io.github.nku100.webui.generated.resources.no_logs_yet
@@ -275,7 +275,7 @@ fun LogsPage(
                         TrackOverlayBackDepth(pageMenuExpanded)
                         GlassDropdownPreference(
                             backdrop = blurBackdrop,
-                            title = stringResource(Res.string.log_date),
+                            title = stringResource(Res.string.log_files),
                             items = pageLabels,
                             enabled = state.pages.isNotEmpty(),
                             selectedIndex = selectedPageIndex,
