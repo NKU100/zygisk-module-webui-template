@@ -43,7 +43,6 @@ import io.github.nku100.webui.app.AppSortConfig
 import io.github.nku100.webui.app.AppSortType
 import io.github.nku100.webui.app.AppsState
 import io.github.nku100.webui.generated.resources.Res
-import io.github.nku100.webui.generated.resources.configured
 import io.github.nku100.webui.generated.resources.done
 import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.menu_sort
@@ -60,16 +59,15 @@ import io.github.nku100.webui.generated.resources.sort_by_name
 import io.github.nku100.webui.generated.resources.sort_by_package_name
 import io.github.nku100.webui.generated.resources.sort_reverse
 import io.github.nku100.webui.generated.resources.tab_apps
-import io.github.nku100.webui.generated.resources.targeted
 import io.github.nku100.webui.platform.PackageInfo
 import io.github.nku100.webui.ui.component.AppIconImage
+import io.github.nku100.webui.ui.component.AppStatusTag
 import io.github.nku100.webui.ui.component.GlassMenuButton
 import io.github.nku100.webui.ui.component.SearchPanelOverlay
 import io.github.nku100.webui.ui.component.SearchPanelPhase
 import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.SearchTopBarAnim
 import io.github.nku100.webui.ui.component.SearchTriggerButton
-import io.github.nku100.webui.ui.component.StatusTag
 import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
 import io.github.nku100.webui.ui.util.RecompositionTracker
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
@@ -365,10 +363,6 @@ private fun AppItem(
     onClick: () -> Unit,
 ) {
     RecompositionTracker(label = "AppItem:${packageInfo.packageName}")
-    val selectedBg = colorScheme.tertiaryContainer.copy(alpha = 0.6f)
-    val selectedFg = colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
-    val configuredBg = colorScheme.secondaryContainer.copy(alpha = 0.8f)
-    val configuredFg = colorScheme.onSecondaryContainer
 
     Card(
         modifier = Modifier
@@ -408,25 +402,10 @@ private fun AppItem(
             }
 
             if (isTarget || isConfigured) {
-                Column(
+                AppStatusTag(
+                    isEnabled = isTarget,
                     modifier = Modifier.padding(start = 16.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (isTarget) {
-                        StatusTag(
-                            label = stringResource(Res.string.targeted),
-                            backgroundColor = selectedBg,
-                            contentColor = selectedFg,
-                        )
-                    } else {
-                        StatusTag(
-                            label = stringResource(Res.string.configured),
-                            backgroundColor = configuredBg,
-                            contentColor = configuredFg,
-                        )
-                    }
-                }
+                )
             }
 
             val layoutDirection = LocalLayoutDirection.current
