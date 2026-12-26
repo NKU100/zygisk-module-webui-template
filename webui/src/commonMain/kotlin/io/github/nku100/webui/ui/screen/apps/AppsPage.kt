@@ -43,6 +43,7 @@ import io.github.nku100.webui.app.AppSortConfig
 import io.github.nku100.webui.app.AppSortType
 import io.github.nku100.webui.app.AppsState
 import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.configured
 import io.github.nku100.webui.generated.resources.done
 import io.github.nku100.webui.generated.resources.logs_title
 import io.github.nku100.webui.generated.resources.menu_sort
@@ -276,9 +277,11 @@ fun AppsPage(
                         key = { it.packageName },
                     ) { pkg ->
                         val isTarget = state.targetPackages.contains(pkg.packageName)
+                        val isConfigured = state.configuredPackages.contains(pkg.packageName)
                         AppItem(
                             packageInfo = pkg,
                             isTarget = isTarget,
+                            isConfigured = isConfigured,
                             onClick = { actions.onNavigateToProfile(pkg.packageName) },
                         )
                     }
@@ -318,9 +321,11 @@ fun AppsSearchOverlay(
                 item { Spacer(Modifier.height(6.dp)) }
                 items(displayPackages, key = { it.packageName }) { pkg ->
                     val isTarget = state.targetPackages.contains(pkg.packageName)
+                    val isConfigured = state.configuredPackages.contains(pkg.packageName)
                     AppItem(
                         packageInfo = pkg,
                         isTarget = isTarget,
+                        isConfigured = isConfigured,
                         onClick = { actions.onNavigateToProfile(pkg.packageName) },
                     )
                 }
@@ -336,9 +341,11 @@ fun AppsSearchOverlay(
                 item { Spacer(Modifier.height(6.dp)) }
                 items(state.searchResults, key = { it.packageName }) { pkg ->
                     val isTarget = state.targetPackages.contains(pkg.packageName)
+                    val isConfigured = state.configuredPackages.contains(pkg.packageName)
                     AppItem(
                         packageInfo = pkg,
                         isTarget = isTarget,
+                        isConfigured = isConfigured,
                         onClick = { actions.onNavigateToProfile(pkg.packageName) },
                     )
                 }
@@ -354,11 +361,14 @@ fun AppsSearchOverlay(
 private fun AppItem(
     packageInfo: PackageInfo,
     isTarget: Boolean,
+    isConfigured: Boolean,
     onClick: () -> Unit,
 ) {
     RecompositionTracker(label = "AppItem:${packageInfo.packageName}")
-    val bg = colorScheme.secondaryContainer.copy(alpha = 0.8f)
-    val fg = colorScheme.onSecondaryContainer
+    val selectedBg = colorScheme.tertiaryContainer.copy(alpha = 0.6f)
+    val selectedFg = colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+    val configuredBg = colorScheme.secondaryContainer.copy(alpha = 0.8f)
+    val configuredFg = colorScheme.onSecondaryContainer
 
     Card(
         modifier = Modifier
@@ -397,17 +407,25 @@ private fun AppItem(
                 )
             }
 
-            if (isTarget) {
+            if (isTarget || isConfigured) {
                 Column(
                     modifier = Modifier.padding(start = 16.dp),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    StatusTag(
-                        label = stringResource(Res.string.targeted),
-                        backgroundColor = bg,
-                        contentColor = fg,
-                    )
+                    if (isTarget) {
+                        StatusTag(
+                            label = stringResource(Res.string.targeted),
+                            backgroundColor = selectedBg,
+                            contentColor = selectedFg,
+                        )
+                    } else {
+                        StatusTag(
+                            label = stringResource(Res.string.configured),
+                            backgroundColor = configuredBg,
+                            contentColor = configuredFg,
+                        )
+                    }
                 }
             }
 

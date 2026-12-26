@@ -26,6 +26,7 @@
     <string name="refreshing">Refreshing…</string>
     <string name="done">Done</string>
     <string name="targeted">TARGETED</string>
+    <string name="configured">CONFIGURED</string>
 
     <!-- AppProfilePage -->
     <string name="back">Back</string>

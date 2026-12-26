@@ -62,3 +62,7 @@ data class PackageSettings(
     /** Optional note/description for this package. */
     val note: String = "",
 )
+
+/** Package names with at least one non-default per-package setting. */
+fun ModuleConfig.configuredPackages(): Set<String> =
+    packageSettings.filterValues { it != PackageSettings() }.keys.toSet()
