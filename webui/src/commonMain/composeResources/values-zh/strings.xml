@@ -25,7 +25,7 @@
     <string name="release_to_refresh">释放刷新</string>
     <string name="refreshing">刷新中…</string>
     <string name="done">完成</string>
-    <string name="targeted">已选中</string>
+    <string name="targeted">已启用</string>
     <string name="configured">已配置</string>
 
     <!-- AppProfilePage -->
@@ -109,7 +109,7 @@
     <string name="page_scale">页面缩放</string>
     <string name="page_scale_summary">调整界面文字和布局大小</string>
     <string name="navigation_badge">导航角标</string>
-    <string name="navigation_badge_summary">在应用页显示已选目标应用数量</string>
+    <string name="navigation_badge_summary">在应用页显示已启用的目标应用数量</string>
 
     <!-- Host support -->
     <string name="unsupported_host_title">需要升级 KernelSU</string>
