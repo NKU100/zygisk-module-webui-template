@@ -22,6 +22,7 @@ data class AppsState(
     val packages: List<PackageInfo> = emptyList(),
     val visiblePackages: List<PackageInfo> = emptyList(),
     val targetPackages: Set<String> = emptySet(),
+    val configuredPackages: Set<String> = emptySet(),
     val loading: Boolean = true,
     val hasLoaded: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -68,7 +69,11 @@ class AppsController(
 
     fun toggleShowSystemApps() {
         _state.update { current ->
-            deriveState(current.copy(showSystemApps = !current.showSystemApps), current.targetPackages)
+            deriveState(
+                current.copy(showSystemApps = !current.showSystemApps),
+                current.targetPackages,
+                current.configuredPackages,
+            )
         }
     }
 
@@ -77,7 +82,12 @@ class AppsController(
             if (current.sortConfig == config) {
                 current
             } else {
-                deriveState(current.copy(sortConfig = config), current.targetPackages, resort = true)
+                deriveState(
+                    current.copy(sortConfig = config),
+                    current.targetPackages,
+                    current.configuredPackages,
+                    resort = true,
+                )
             }
         }
     }
@@ -87,6 +97,7 @@ class AppsController(
             deriveState(
                 current.copy(search = current.search.withQuery(query)),
                 current.targetPackages,
+                current.configuredPackages,
             )
         }
     }
@@ -96,17 +107,30 @@ class AppsController(
             deriveState(
                 current.copy(search = current.search.cleared()),
                 current.targetPackages,
+                current.configuredPackages,
             )
         }
     }
 
     fun updateTargetPackages(targetPackages: Collection<String>) {
+        updateProfilePackages(targetPackages, _state.value.configuredPackages)
+    }
+
+    fun updateConfiguredPackages(configuredPackages: Collection<String>) {
+        updateProfilePackages(_state.value.targetPackages, configuredPackages)
+    }
+
+    fun updateProfilePackages(
+        targetPackages: Collection<String>,
+        configuredPackages: Collection<String>,
+    ) {
         val targets = targetPackages.toSet()
+        val configured = configuredPackages.toSet()
         _state.update { current ->
-            if (current.targetPackages == targets) {
+            if (current.targetPackages == targets && current.configuredPackages == configured) {
                 current
             } else {
-                deriveState(current, targets, resort = true)
+                deriveState(current, targets, configured, resort = true)
             }
         }
     }
@@ -118,7 +142,12 @@ class AppsController(
         try {
             val loaded = packages.listPackages()
             _state.update { current ->
-                val sorted = sortPackages(loaded, current.targetPackages, current.sortConfig)
+                val sorted = sortPackages(
+                    loaded,
+                    current.targetPackages,
+                    current.sortConfig,
+                    current.configuredPackages,
+                )
                 deriveState(
                     current.copy(
                         packages = sorted,
@@ -128,6 +157,7 @@ class AppsController(
                         isRefreshing = false,
                     ),
                     current.targetPackages,
+                    current.configuredPackages,
                 )
             }
         } catch (error: CancellationException) {
@@ -148,19 +178,20 @@ class AppsController(
     private fun deriveState(
         state: AppsState,
         targets: Set<String>,
+        configured: Set<String>,
         resort: Boolean = false,
     ): AppsState {
         val sortedPackages = if (resort) {
-            sortPackages(state.packages, targets, state.sortConfig)
+            sortPackages(state.packages, targets, state.sortConfig, configured)
         } else {
             state.packages
         }
-        val visible = filterDisplayPackages(sortedPackages, state.showSystemApps, targets)
+        val visible = filterDisplayPackages(sortedPackages, state.showSystemApps, targets, configured)
         val query = state.search.query
         val results = if (query.isEmpty()) {
             emptyList()
         } else {
-            searchPackages(visible, query, targets, state.sortConfig)
+            searchPackages(visible, query, targets, state.sortConfig, configured)
         }
         val search = if (query.isEmpty()) {
             state.search.cleared()
@@ -177,6 +208,7 @@ class AppsController(
             packages = sortedPackages,
             visiblePackages = visible,
             targetPackages = targets,
+            configuredPackages = configured,
             search = search,
             searchResults = results,
         )
@@ -191,16 +223,20 @@ internal fun filterDisplayPackages(
     packages: List<PackageInfo>,
     showSystemApps: Boolean,
     targetPackages: Set<String>,
+    configuredPackages: Set<String> = emptySet(),
 ): List<PackageInfo> = if (showSystemApps) {
     packages
 } else {
-    packages.filter { !it.isSystemApp || it.packageName in targetPackages }
+    packages.filter {
+        !it.isSystemApp || it.packageName in targetPackages || it.packageName in configuredPackages
+    }
 }
 
 internal fun sortPackages(
     packages: List<PackageInfo>,
     targetPackages: Set<String>,
     sortConfig: AppSortConfig = AppSortConfig(),
+    configuredPackages: Set<String> = emptySet(),
 ): List<PackageInfo> {
     val sortComparator = when (sortConfig.sortType) {
         AppSortType.NAME -> compareBy<PackageInfo> { it.label.lowercase() }
@@ -210,7 +246,13 @@ internal fun sortPackages(
     }
     val orderedComparator = if (sortConfig.reversed) sortComparator.reversed() else sortComparator
     return packages.sortedWith(
-        compareBy<PackageInfo> { if (it.packageName in targetPackages) 0 else 1 }
+        compareBy<PackageInfo> {
+            when {
+                it.packageName in targetPackages -> 0
+                it.packageName in configuredPackages -> 1
+                else -> 2
+            }
+        }
             .then(orderedComparator)
     )
 }
@@ -220,10 +262,11 @@ internal fun searchPackages(
     query: String,
     targetPackages: Set<String>,
     sortConfig: AppSortConfig = AppSortConfig(),
+    configuredPackages: Set<String> = emptySet(),
 ): List<PackageInfo> {
     val filtered = packages.filter {
         it.label.contains(query, ignoreCase = true) ||
             it.packageName.contains(query, ignoreCase = true)
     }
-    return sortPackages(filtered, targetPackages, sortConfig)
+    return sortPackages(filtered, targetPackages, sortConfig, configuredPackages)
 }

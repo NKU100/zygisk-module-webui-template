@@ -26,7 +26,7 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
   - `WebViewTextInputBridge` handles first-tap IME focus, composition-safe clear, and editable dialogs
 - **Apps and app profiles**
   - KernelSU-style top bar with log, search, sort, and overflow actions
-  - App-name or package-name sorting with reverse order, system app filter, pull-to-refresh, and application inventory from `ksu.pm()` or Android PackageManager
+  - App-name or package-name sorting with reverse order, enabled and configured app tiers, system app filter, pull-to-refresh, and application inventory from `ksu.pm()` or Android PackageManager
   - Per-app target switch, log level, stack-trace setting, custom log tag, note, and launch / force-stop / restart actions
 - **Logs and configuration**
   - Log reader opened from the Apps top bar, with dated log files, level filtering, top-bar search, selectable detail dialogs, pull-to-refresh, and file clear/delete

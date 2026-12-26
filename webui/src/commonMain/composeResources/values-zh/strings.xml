@@ -26,6 +26,7 @@
     <string name="refreshing">刷新中…</string>
     <string name="done">完成</string>
     <string name="targeted">已选中</string>
+    <string name="configured">已配置</string>
 
     <!-- AppProfilePage -->
     <string name="back">返回</string>

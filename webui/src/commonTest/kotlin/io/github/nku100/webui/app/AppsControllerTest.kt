@@ -119,6 +119,44 @@ class AppsControllerTest {
     }
 
     @Test
+    fun configuredAppsStayVisibleAndSortAfterTargets() = runBlocking {
+        val fake = FakeInventory().apply { packages = inventory }
+        val controller = createController(fake, this)
+        controller.load()
+        yield()
+
+        controller.updateProfilePackages(
+            targetPackages = setOf("com.example.zeta"),
+            configuredPackages = setOf("com.system.keep", "com.example.alpha"),
+        )
+
+        val state = controller.state.value
+        assertEquals(setOf("com.example.zeta"), state.targetPackages)
+        assertEquals(setOf("com.system.keep", "com.example.alpha"), state.configuredPackages)
+        assertEquals(
+            listOf("com.example.zeta", "com.example.alpha", "com.system.keep"),
+            state.visiblePackages.map { it.packageName },
+        )
+        assertFalse("com.system.settings" in state.visiblePackages.map { it.packageName })
+
+        controller.toggleShowSystemApps()
+        assertEquals(
+            listOf("com.example.zeta", "com.example.alpha", "com.system.keep", "com.system.settings"),
+            controller.state.value.visiblePackages.map { it.packageName },
+        )
+
+        controller.onQueryChanged("keep")
+        assertEquals(
+            listOf("com.system.keep"),
+            controller.state.value.searchResults.map { it.packageName },
+        )
+
+        controller.updateConfiguredPackages(emptyList())
+        assertEquals(setOf("com.example.zeta"), controller.state.value.targetPackages)
+        assertTrue(controller.state.value.configuredPackages.isEmpty())
+    }
+
+    @Test
     fun updateSortConfigReordersVisiblePackages() = runBlocking {
         val fake = FakeInventory().apply {
             packages = listOf(

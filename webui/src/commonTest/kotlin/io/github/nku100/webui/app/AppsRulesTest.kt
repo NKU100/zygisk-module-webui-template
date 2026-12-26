@@ -3,6 +3,7 @@ package io.github.nku100.webui.app
 import io.github.nku100.webui.platform.PackageInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class AppsRulesTest {
     private val packages = listOf(
@@ -99,6 +100,81 @@ class AppsRulesTest {
         assertEquals(
             listOf("com.system.settings", "com.system.hidden"),
             byPackage.map { it.packageName },
+        )
+    }
+
+    @Test
+    fun configuredAppsStayVisibleAndSortAfterTargetedApps() {
+        val targets = setOf("com.example.zeta")
+        val configured = setOf("com.system.settings", "com.example.beta")
+
+        val visible = filterDisplayPackages(
+            packages = packages,
+            showSystemApps = false,
+            targetPackages = targets,
+            configuredPackages = configured,
+        ).map { it.packageName }
+        assertEquals(
+            setOf(
+                "com.system.settings",
+                "com.example.zeta",
+                "com.example.alpha",
+                "com.example.beta",
+            ),
+            visible.toSet(),
+        )
+        assertFalse("com.system.hidden" in visible)
+
+        val sorted = sortPackages(
+            packages = packages,
+            targetPackages = targets,
+            configuredPackages = configured,
+        )
+        assertEquals(
+            listOf(
+                "com.example.zeta",
+                "com.example.beta",
+                "com.system.settings",
+                "com.example.alpha",
+                "com.system.hidden",
+            ),
+            sorted.map { it.packageName },
+        )
+    }
+
+    @Test
+    fun reverseSortKeepsTargetedAndConfiguredTiers() {
+        val sorted = sortPackages(
+            packages = packages,
+            targetPackages = setOf("com.example.zeta"),
+            sortConfig = AppSortConfig(sortType = AppSortType.PACKAGE_NAME, reversed = true),
+            configuredPackages = setOf("com.system.settings", "com.example.beta"),
+        )
+
+        assertEquals(
+            listOf(
+                "com.example.zeta",
+                "com.system.settings",
+                "com.example.beta",
+                "com.system.hidden",
+                "com.example.alpha",
+            ),
+            sorted.map { it.packageName },
+        )
+    }
+
+    @Test
+    fun searchKeepsConfiguredAppsInConfiguredTier() {
+        val results = searchPackages(
+            packages = packages,
+            query = "sys",
+            targetPackages = setOf("com.example.zeta"),
+            configuredPackages = setOf("com.system.settings"),
+        )
+
+        assertEquals(
+            listOf("com.system.settings", "com.system.hidden"),
+            results.map { it.packageName },
         )
     }
 }
