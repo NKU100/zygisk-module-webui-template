@@ -5,9 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventInfo
@@ -22,13 +20,13 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 }""")
 private external fun pushHashGuards(fromDepth: Int, toDepth: Int)
 
-@JsFun("""(n) => {
-    if (n > 0) {
+@JsFun("""(offset) => {
+    if (offset < 0) {
         window.__composeIgnoredHashChanges = (window.__composeIgnoredHashChanges || 0) + 1;
-        history.go(-n);
     }
+    history.go(offset);
 }""")
-private external fun clearGuards(count: Int)
+private external fun moveInHistory(offset: Int)
 
 @JsFun("() => { var h = location.hash; var m = h.match(/^#g(\\d+)$/); return m ? parseInt(m[1], 10) : 0; }")
 private external fun currentGuardDepth(): Int
@@ -63,8 +61,6 @@ private external fun addHashChangeListener(callback: (JsAny?, Boolean) -> Unit)
 @JsFun("() => { window.__composeHashChangeCallback = null; }")
 private external fun removeHashChangeListener()
 
-private const val GUARD_DEPTH = 8
-
 @Composable
 actual fun PlatformBackDispatcher(
     enabled: Boolean,
@@ -75,10 +71,8 @@ actual fun PlatformBackDispatcher(
         "NavigationEventDispatcherOwner is required for WebView back handling"
     }.navigationEventDispatcher
     val input = remember(dispatcher) { DirectNavigationEventInput() }
-    val currentEnabled by rememberUpdatedState(enabled)
-    val currentBackDepth by rememberUpdatedState(backDepth)
-    var hasGuards by remember { mutableStateOf(false) }
-    var lastTargetDepth by remember { mutableIntStateOf(0) }
+    val history = remember { WebViewBackHistory(::pushHashGuards, ::moveInHistory) }
+    var traversal by remember { mutableIntStateOf(0) }
 
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -86,39 +80,17 @@ actual fun PlatformBackDispatcher(
         onBackCompleted = onBack,
     )
 
-    LaunchedEffect(enabled, backDepth) {
-        if (enabled) {
-            val depth = currentGuardDepth()
-            val targetDepth = GUARD_DEPTH + (backDepth - 1).coerceAtLeast(0)
-            if (targetDepth > lastTargetDepth && depth < targetDepth) {
-                pushHashGuards(depth, targetDepth)
-            }
-            lastTargetDepth = targetDepth
-            hasGuards = true
-        } else if (!enabled && hasGuards) {
-            val depth = currentGuardDepth()
-            if (depth > 0) clearGuards(depth)
-            lastTargetDepth = 0
-            hasGuards = false
-        }
+    // Two Back events can open and close a dialog in one frame, leaving backDepth unchanged.
+    LaunchedEffect(enabled, backDepth, traversal) {
+        history.sync(currentGuardDepth(), enabled, backDepth)
     }
 
     DisposableEffect(dispatcher, input) {
         dispatcher.addInput(input)
-        val listener: (JsAny?, Boolean) -> Unit = listener@{ _, internal ->
-            if (internal) {
-                if (currentEnabled) {
-                    val depth = currentGuardDepth()
-                    val targetDepth = GUARD_DEPTH + (currentBackDepth - 1).coerceAtLeast(0)
-                    if (depth < targetDepth) {
-                        pushHashGuards(depth, targetDepth)
-                    }
-                }
-                return@listener
-            }
-            input.backCompleted()
+        addHashChangeListener { _, internal ->
+            if (!internal) input.backCompleted()
+            traversal++
         }
-        addHashChangeListener(listener)
         onDispose {
             removeHashChangeListener()
             dispatcher.removeInput(input)
