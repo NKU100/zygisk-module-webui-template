@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 @Immutable
 data class ModuleState(
     val config: ModuleConfig = ModuleConfig(),
+    val configReady: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
     val updateChannelVisible: Boolean = false,
@@ -55,15 +56,15 @@ class ModuleController(
     fun load() {
         launchNow {
             loadMutex.withLock {
-                _state.update { it.copy(isLoading = true, loadError = null) }
+                _state.update { it.copy(isLoading = true, configReady = false, loadError = null) }
                 val errors = mutableListOf<String>()
 
-                val (environmentResult, configResult, metadataResult) = coroutineScope {
+                val (environmentResult, configError, metadataResult) = coroutineScope {
                     val environment = async(start = CoroutineStart.UNDISPATCHED) {
                         loadPart { rootEnvironment() }
                     }
                     val config = async(start = CoroutineStart.UNDISPATCHED) {
-                        loadPart { configRepository.load() }
+                        loadConfig()
                     }
                     val metadata = async(start = CoroutineStart.UNDISPATCHED) {
                         loadPart { moduleRepository.read() }
@@ -74,7 +75,7 @@ class ModuleController(
                 environmentResult.error?.let {
                     errors += "Failed to inspect root environment: $it"
                 }
-                configResult.error?.let {
+                configError?.let {
                     errors += "Failed to load config: $it"
                 }
                 metadataResult.error?.let {
@@ -82,11 +83,8 @@ class ModuleController(
                 }
 
                 _state.update { current ->
-                    val nextConfig = configResult.value ?: current.config
                     val nextMetadata = metadataResult.value ?: current.moduleMetadata
                     current.copy(
-                        config = nextConfig,
-                        themeMode = resolveThemeMode(nextConfig),
                         updateChannel = metadataResult.value?.updateChannel ?: current.updateChannel,
                         updateChannelVisible = metadataResult.value?.updateChannelVisible
                             ?: current.updateChannelVisible,
@@ -100,6 +98,16 @@ class ModuleController(
                 errors.forEach(toast)
             }
         }
+    }
+
+    private suspend fun loadConfig(): String? = configMutex.withLock {
+        val result = loadPart { configRepository.load() }
+        result.value?.let { loaded ->
+            _state.update {
+                it.copy(config = loaded, themeMode = resolveThemeMode(loaded), configReady = true)
+            }
+        }
+        result.error
     }
 
     fun setEnabled(enabled: Boolean) = persistConfig { it.copy(enabled = enabled) }
@@ -155,6 +163,11 @@ class ModuleController(
     }
 
     fun refreshRoot() {
+        val current = _state.value
+        if (!current.configReady) {
+            if (!current.isLoading) load()
+            return
+        }
         launchNow {
             _state.update { it.copy(isRefreshing = true, loadError = null) }
             try {
@@ -191,9 +204,16 @@ class ModuleController(
         }
     }
 
-    private suspend fun persistConfigNow(transform: (ModuleConfig) -> ModuleConfig): Boolean =
-        configMutex.withLock {
-            val previous = _state.value.config
+    private suspend fun persistConfigNow(transform: (ModuleConfig) -> ModuleConfig): Boolean {
+        // A failed read leaves display defaults in memory. Never write them back as a full config.
+        if (!_state.value.configReady) {
+            toast("Cannot save changes until the configuration is loaded.")
+            return false
+        }
+        return configMutex.withLock {
+            val current = _state.value
+            if (!current.configReady) return@withLock false
+            val previous = current.config
             val next = transform(previous)
             if (next == previous) return@withLock true
             _state.update {
@@ -211,6 +231,7 @@ class ModuleController(
                 false
             }
         }
+    }
 
     private fun restoreConfig(previous: ModuleConfig) {
         _state.update {

@@ -8,6 +8,14 @@ import kotlin.test.assertTrue
 
 class RootAccessTest {
     @Test
+    fun deniedOrIncompleteFileProbeCannotBeTreatedAsAMissingConfig() {
+        assertFailsWith<IllegalStateException> { RootAccess.parseFileExists(ShellResult(1, "", "denied")) }
+        assertFailsWith<IllegalStateException> { RootAccess.parseFileExists(ShellResult(0, "", "")) }
+        assertFalse(RootAccess.parseFileExists(ShellResult(0, "missing\n", "")))
+        assertTrue(RootAccess.parseFileExists(ShellResult(0, "exists\n", "")))
+    }
+
+    @Test
     fun rootIdentityRequiresSuccessfulUidProbe() {
         assertFalse(RootAccess.parseEnvironment(ShellResult(1, "ROOT_UID=0\n31:MAGISKSU", "denied")).available)
         assertFalse(RootAccess.parseEnvironment(ShellResult(0, "31:MAGISKSU", "")).available)
