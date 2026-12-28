@@ -31,7 +31,8 @@ fun EditableTextPreference(
     onSave: (String) -> Unit,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var draft by rememberSaveable(value) { mutableStateOf(value) }
+    // A previous save can roll back while a new draft is open. Reset only on open.
+    var draft by rememberSaveable { mutableStateOf(value) }
 
     fun dismissInput() {
         hideEditableInput()
