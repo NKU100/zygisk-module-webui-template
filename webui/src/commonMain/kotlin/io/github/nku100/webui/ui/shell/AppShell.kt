@@ -77,8 +77,9 @@ fun AppShell(
     shellBackState: ShellBackState,
 ) {
     val config = moduleState.config
-    val targetPackagesSet = remember(config.targetPackages) { config.targetPackages.toSet() }
-    val targetAppCount = targetPackagesSet.size
+    val targetAppCount = remember(moduleState.hasLoaded, appsState.packages, appsState.targetPackages) {
+        if (moduleState.hasLoaded) appsState.installedTargetCount else null
+    }
     val enableFloatingBottomBar = config.enableFloatingBottomBar
     val enableFloatingBottomBarBlur = config.enableFloatingBottomBarBlur && enableFloatingBottomBar
     val navigator = LocalNavigator.current

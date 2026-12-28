@@ -69,7 +69,7 @@ import io.github.nku100.webui.generated.resources.*
 data class HomeUiState(
     val rootEnvironment: RootEnvironment? = null,
     val moduleEnabled: Boolean = true,
-    val targetPackageCount: Int = 0,
+    val targetPackageCount: Int? = null,
     val moduleId: String = ModuleInfo.MODULE_ID,
     val moduleName: String = "",
     val moduleVersion: String = "",
@@ -260,7 +260,7 @@ private fun StatusCard(state: HomeUiState, actions: HomeActions) {
                     )
                     Text(
                         modifier = Modifier.fillMaxWidth(),
-                        text = state.targetPackageCount.toString(),
+                        text = state.targetPackageCount?.toString() ?: "—",
                         fontSize = 26.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface,
