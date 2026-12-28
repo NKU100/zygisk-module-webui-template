@@ -30,7 +30,11 @@ data class AppsState(
     val sortConfig: AppSortConfig = AppSortConfig(),
     val search: SearchDomainState = SearchDomainState(),
     val searchResults: List<PackageInfo> = emptyList(),
-)
+) {
+    // PackageRepository rejects empty inventories and returns one entry per package name.
+    val installedTargetCount: Int?
+        get() = if (packages.isEmpty()) null else packages.count { it.packageName in targetPackages }
+}
 
 enum class AppSortType {
     NAME,

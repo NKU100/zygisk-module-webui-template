@@ -10,6 +10,7 @@ import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AppsControllerTest {
@@ -29,6 +30,60 @@ class AppsControllerTest {
         PackageInfo("com.system.settings", label = "Settings", isSystemApp = true),
         PackageInfo("com.system.keep", label = "Keep", isSystemApp = true),
     )
+
+    @Test
+    fun installedTargetCountUsesOnlyInstalledTargetsRegardlessOfFilters() = runBlocking {
+        val fake = FakeInventory().apply { packages = inventory + inventory.first() }
+        val controller = createController(fake, this)
+        controller.updateProfilePackages(
+            targetPackages = listOf("com.system.keep", "com.example.zeta", "com.example.zeta", "com.missing"),
+            configuredPackages = listOf("com.example.alpha"),
+        )
+        controller.load()
+        yield()
+        assertEquals(2, controller.state.value.installedTargetCount)
+
+        controller.toggleShowSystemApps()
+        controller.onQueryChanged("alpha")
+        assertEquals(listOf("com.example.alpha"), controller.state.value.searchResults.map { it.packageName })
+        assertEquals(2, controller.state.value.installedTargetCount)
+
+        controller.updateTargetPackages(listOf("com.missing"))
+        assertEquals(0, controller.state.value.installedTargetCount)
+    }
+
+    @Test
+    fun installedTargetCountTracksSuccessfulRefreshesWithoutDroppingSavedTargets() = runBlocking {
+        val fake = FakeInventory()
+        val controller = createController(fake, this)
+        controller.updateTargetPackages(listOf("com.example.zeta"))
+        assertNull(controller.state.value.installedTargetCount)
+        controller.load()
+        yield()
+        assertNull(controller.state.value.installedTargetCount)
+
+        fake.packages = inventory
+        controller.refresh()
+        yield()
+        assertEquals(1, controller.state.value.installedTargetCount)
+
+        fake.failure = IllegalStateException("offline")
+        controller.refresh()
+        yield()
+        assertEquals(1, controller.state.value.installedTargetCount)
+
+        fake.failure = null
+        fake.packages = inventory.filterNot { it.packageName == "com.example.zeta" }
+        controller.refresh()
+        yield()
+        assertEquals(0, controller.state.value.installedTargetCount)
+        assertEquals(setOf("com.example.zeta"), controller.state.value.targetPackages)
+
+        fake.packages = inventory
+        controller.refresh()
+        yield()
+        assertEquals(1, controller.state.value.installedTargetCount)
+    }
 
     @Test
     fun emptyInventoryIsAFailureNotEmptySuccess() = runBlocking {
