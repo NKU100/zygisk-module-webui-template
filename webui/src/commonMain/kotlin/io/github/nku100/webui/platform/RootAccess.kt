@@ -9,6 +9,15 @@ data class RootEnvironment(
 )
 
 object RootAccess {
+    internal fun parseFileExists(result: ShellResult): Boolean {
+        check(result.errno == 0) { "File check failed: ${result.stderr.ifBlank { "errno=${result.errno}" }}" }
+        return when (result.stdout.trim()) {
+            "exists" -> true
+            "missing" -> false
+            else -> error("Incomplete file check")
+        }
+    }
+
     suspend fun environment(execute: suspend (String) -> ShellResult = PlatformBridge::exec): RootEnvironment {
         val result = execute("""
             [ "${'$'}(id -u)" = 0 ] || exit 1

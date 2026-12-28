@@ -89,15 +89,10 @@ actual object PlatformBridge {
     actual suspend fun readFileTail(path: String, maxLines: Int): String =
         tailLinesText(readFile(path), maxLines)
 
-    actual suspend fun fileExists(path: String): Boolean = withContext(Dispatchers.IO) {
-        val result = exec("test -e ${shellEscape(path)}")
-        when (result.errno) {
-            0 -> true
-            1 -> false
-            else -> throw IllegalStateException(
-                "Failed to check $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
-            )
-        }
+    actual suspend fun fileExists(path: String): Boolean {
+        // su can return 1 before running the shell, just like a negative test -e.
+        val result = exec("if test -e ${shellEscape(path)}; then echo exists; else echo missing; fi")
+        return RootAccess.parseFileExists(result)
     }
 
     actual suspend fun listDirectory(path: String): List<String> = withContext(Dispatchers.IO) {
