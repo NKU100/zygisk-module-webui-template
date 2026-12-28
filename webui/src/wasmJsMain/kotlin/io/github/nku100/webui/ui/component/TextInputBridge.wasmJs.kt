@@ -305,7 +305,8 @@ internal actual fun SearchImeFocusPrimer(
     if (!WebViewTextInputBridge.isAndroidWebView()) return
     WebViewTextInputBridge.ensureTracking()
 
-    val currentActive by rememberUpdatedState(active)
+    // The DOM surface sits above the Compose canvas, including menus covering the search button.
+    val currentActive by rememberUpdatedState(active && !isGlassMenuOpen())
     val currentOnActivate by rememberUpdatedState(onActivate)
     val surface = remember { SearchImeFocusSurface() }
 

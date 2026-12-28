@@ -34,9 +34,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LocalGlassMenuHost = staticCompositionLocalOf<GlassMenuHostState?> { null }
 
+@Composable
+internal fun isGlassMenuOpen(): Boolean = LocalGlassMenuHost.current?.hasOpenMenu == true
+
 private class GlassMenuHostState {
     val entries = mutableStateListOf<GlassMenuEntry>()
     private var latest by mutableStateOf<GlassMenuState?>(null)
+
+    val hasOpenMenu: Boolean
+        get() = latest?.isOpen == true
 
     fun open(menu: GlassMenuState) {
         if (latest === menu) return
