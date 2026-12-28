@@ -187,25 +187,30 @@ class ModuleController(
 
     private fun persistConfig(transform: (ModuleConfig) -> ModuleConfig) {
         launchNow {
-            configMutex.withLock {
-                val previous = _state.value.config
-                val next = transform(previous)
-                if (next == previous) return@withLock
-                _state.update {
-                    it.copy(config = next, themeMode = resolveThemeMode(next))
-                }
-                try {
-                    configRepository.save(next)
-                } catch (error: CancellationException) {
-                    restoreConfig(previous)
-                    throw error
-                } catch (error: Throwable) {
-                    restoreConfig(previous)
-                    toast("Failed to save config: ${error.message ?: "unknown error"}")
-                }
-            }
+            persistConfigNow(transform)
         }
     }
+
+    private suspend fun persistConfigNow(transform: (ModuleConfig) -> ModuleConfig): Boolean =
+        configMutex.withLock {
+            val previous = _state.value.config
+            val next = transform(previous)
+            if (next == previous) return@withLock true
+            _state.update {
+                it.copy(config = next, themeMode = resolveThemeMode(next))
+            }
+            try {
+                configRepository.save(next)
+                true
+            } catch (error: CancellationException) {
+                restoreConfig(previous)
+                throw error
+            } catch (error: Throwable) {
+                restoreConfig(previous)
+                toast("Failed to save config: ${error.message ?: "unknown error"}")
+                false
+            }
+        }
 
     private fun restoreConfig(previous: ModuleConfig) {
         _state.update {
