@@ -10,6 +10,11 @@ interface FileStore {
     suspend fun write(path: String, content: String)
 }
 
+interface ConfigFileStore : FileStore {
+    /** A null expectation requires the file to be absent. Only a stale snapshot returns false. */
+    suspend fun replaceIfUnchanged(path: String, expected: String?, content: String): Boolean
+}
+
 interface LogFileStore {
     suspend fun list(path: String): List<String>
     suspend fun readTail(path: String, maxLines: Int): String
@@ -25,7 +30,7 @@ interface PackageInventory {
     suspend fun listPackages(): List<PackageInfo>
 }
 
-object PlatformFileStore : FileStore {
+object PlatformFileStore : ConfigFileStore {
     override suspend fun exists(path: String): Boolean = PlatformBridge.fileExists(path)
 
     override suspend fun read(path: String): String = PlatformBridge.readFile(path)
@@ -33,6 +38,9 @@ object PlatformFileStore : FileStore {
     override suspend fun write(path: String, content: String) {
         PlatformBridge.writeFile(path, content)
     }
+
+    override suspend fun replaceIfUnchanged(path: String, expected: String?, content: String): Boolean =
+        replaceConfigFile(path, expected, content, this, PlatformCommandRunner)
 }
 
 object PlatformLogFileStore : LogFileStore {

@@ -2,10 +2,12 @@ package io.github.nku100.webui.data
 
 import io.github.nku100.webui.ModuleInfo
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -13,8 +15,14 @@ class ConfigRepositoryTest {
     private class FakeFileStore(
         val files: MutableMap<String, String> = mutableMapOf(),
         var failWrites: Boolean = false,
-    ) : FileStore {
+    ) : TestConfigFileStore() {
         var writeCount = 0
+        var beforeReplace: () -> Unit = {}
+
+        override suspend fun replaceIfUnchanged(path: String, expected: String?, content: String): Boolean {
+            beforeReplace()
+            return super.replaceIfUnchanged(path, expected, content)
+        }
 
         override suspend fun exists(path: String): Boolean = path in files
 
@@ -79,7 +87,7 @@ class ConfigRepositoryTest {
             packageSettings = mapOf("com.example.app" to PackageSettings(logLevel = "WARN")),
         )
 
-        ConfigRepository(files).save(config)
+        ConfigRepository(files).update { config }
 
         val saved = files.files.getValue(ModuleInfo.CONFIG_PATH)
         assertTrue(saved.contains("\n"))
@@ -93,7 +101,7 @@ class ConfigRepositoryTest {
         runBlocking {
             val files = FakeFileStore(failWrites = true)
             assertFailsWith<IllegalStateException> {
-                ConfigRepository(files).save(ModuleConfig(enabled = false))
+                ConfigRepository(files).update { ModuleConfig(enabled = false) }
             }
         }
     }
@@ -130,9 +138,9 @@ class ConfigRepositoryTest {
     fun saveWritesNormalizedTargetPackages() = runBlocking {
         val files = FakeFileStore()
 
-        ConfigRepository(files).save(
-            ModuleConfig(targetPackages = listOf("example.first", "example.second", "example.first")),
-        )
+        ConfigRepository(files).update {
+            ModuleConfig(targetPackages = listOf("example.first", "example.second", "example.first"))
+        }
 
         val saved = files.files.getValue(ModuleInfo.CONFIG_PATH)
         assertEquals(1, Regex("\"example.first\"").findAll(saved).count())
@@ -160,5 +168,67 @@ class ConfigRepositoryTest {
         assertSame(config, config.withNormalizedTargetPackages())
         assertSame(config, config.withTargetPackageEnabled("example.first", true))
         assertSame(config, config.withTargetPackageEnabled("example.missing", false))
+    }
+
+    @Test
+    fun racingCreateReplaysOnlyTheRequestedChange() = runBlocking {
+        val files = FakeFileStore()
+        files.beforeReplace = {
+            files.files[ModuleInfo.CONFIG_PATH] = """{"enabled":false}"""
+            files.beforeReplace = {}
+        }
+        val updated = ConfigRepository(files).update { it.withTargetPackageEnabled("com.example.game", true) }
+        assertFalse(updated.enabled)
+        assertEquals(listOf("com.example.game"), updated.targetPackages)
+        assertEquals(updated, ConfigRepository(files).load())
+    }
+
+    @Test
+    fun sameFieldChangedDuringPublicationRejectsAllChanges() = runBlocking {
+        val files = FakeFileStore()
+        files.beforeReplace = {
+            files.files[ModuleInfo.CONFIG_PATH] = """{"themeMode":"DARK"}"""
+            files.beforeReplace = {}
+        }
+        assertFailsWith<ConfigConflict> {
+            ConfigRepository(files).update {
+                it.copy(enabled = false, themeMode = mergeField("FOLLOW_SYSTEM", "LIGHT", it.themeMode))
+            }
+        }
+        assertEquals(ModuleConfig(themeMode = "DARK"), ConfigRepository(files).load())
+        assertEquals(0, files.writeCount)
+    }
+
+    @Test
+    fun repeatedContentionStopsWithoutReplacingTheWinningFile() = runBlocking {
+        val files = FakeFileStore()
+        var races = 0
+        files.beforeReplace = {
+            files.files[ModuleInfo.CONFIG_PATH] = """{"other":${++races}}"""
+        }
+        assertFailsWith<ConfigConflict> { ConfigRepository(files).update { it.copy(enabled = false) } }
+        assertEquals(3, races)
+        assertEquals("""{"other":3}""", files.files[ModuleInfo.CONFIG_PATH])
+        assertEquals(0, files.writeCount)
+    }
+
+    @Test
+    fun identicalRequestedValueDoesNotRepublish() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.CONFIG_PATH to """{"enabled":false}"""))
+        val saved = ConfigRepository(files).update { it.copy(enabled = false) }
+        assertFalse(saved.enabled)
+        assertEquals(0, files.writeCount)
+    }
+
+    @Test
+    fun editRetainsUnrecognizedFieldsWrittenByAnotherVersion() = runBlocking {
+        val raw = """{"enabled":false,"future":11,"packageSettings":{"app":{"note":"old","extra":[1]}}}"""
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.CONFIG_PATH to raw))
+        ConfigRepository(files).update {
+            it.copy(enabled = true, packageSettings = mapOf("app" to PackageSettings(note = "new")))
+        }
+        val actual = Json.parseToJsonElement(files.files.getValue(ModuleInfo.CONFIG_PATH)).jsonObject
+        val expected = Json.parseToJsonElement("""{"future":11,"packageSettings":{"app":{"note":"new","extra":[1]}}}""")
+        assertEquals(expected, actual)
     }
 }

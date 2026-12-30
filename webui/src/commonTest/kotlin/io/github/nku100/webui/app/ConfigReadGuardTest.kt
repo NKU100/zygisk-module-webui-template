@@ -2,10 +2,10 @@ package io.github.nku100.webui.app
 
 import io.github.nku100.webui.ModuleInfo
 import io.github.nku100.webui.data.ConfigRepository
-import io.github.nku100.webui.data.FileStore
 import io.github.nku100.webui.data.ModuleConfig
 import io.github.nku100.webui.data.ModuleRepository
 import io.github.nku100.webui.data.PackageSettings
+import io.github.nku100.webui.data.TestConfigFileStore
 import io.github.nku100.webui.platform.RootEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class ConfigReadGuardTest {
     private val original = ModuleConfig(targetPackages = listOf("com.example.keep"), themeMode = "DARK")
 
-    private class Fixture(scope: CoroutineScope) : FileStore {
+    private class Fixture(scope: CoroutineScope) : TestConfigFileStore() {
         var content: String? = null
         var beforeRead: suspend () -> Unit = {}
         var beforeWrite: suspend () -> Unit = {}
@@ -45,7 +45,7 @@ class ConfigReadGuardTest {
     @Test
     fun failedReadBlocksSavingUntilRefreshLoadsTheRestoredFile() = runBlocking {
         val files = Fixture(this)
-        files.repository.save(original)
+        files.repository.update { original }
         files.beforeRead = { error("permission denied") }
         val controller = files.controller
         controller.load()
@@ -65,11 +65,11 @@ class ConfigReadGuardTest {
     @Test
     fun invalidConfigCannotBeOverwrittenEvenAfterAnEarlierSuccessfulLoad() = runBlocking {
         val files = Fixture(this)
-        files.repository.save(original)
+        files.repository.update { original }
         files.controller.load()
         files.content = "{invalid"
         files.controller.load()
-        files.controller.savePackageSettings("com.example.app", PackageSettings(note = "new"))
+        files.controller.savePackageSettings("com.example.app", PackageSettings(), PackageSettings(note = "new"))
         assertEquals("{invalid", files.content)
         assertEquals(original, files.controller.state.value.config)
     }
@@ -86,7 +86,7 @@ class ConfigReadGuardTest {
     @Test
     fun editsWhileConfigIsLoadingAreRejectedRatherThanReplayed() = runBlocking {
         val files = Fixture(this)
-        files.repository.save(original)
+        files.repository.update { original }
         val pending = CompletableDeferred<Unit>()
         files.beforeRead = { pending.await() }
 
@@ -116,7 +116,7 @@ class ConfigReadGuardTest {
     @Test
     fun slowMetadataDoesNotBlockOrOverwriteEditsAfterConfigLoads() = runBlocking {
         val files = Fixture(this)
-        files.repository.save(original)
+        files.repository.update { original }
         val pending = CompletableDeferred<String>()
         files.metadata = { pending.await() }
 
@@ -129,5 +129,16 @@ class ConfigReadGuardTest {
         val expected = original.copy(targetPackages = listOf("com.example.keep", "com.example.new"))
         assertEquals(expected, beforeMetadata)
         assertEquals(expected, loaded.config)
+    }
+
+    @Test
+    fun invalidConfigDiscoveredDuringSaveIsNeverOverwritten() = runBlocking {
+        val files = Fixture(this)
+        files.controller.load()
+        files.content = "{invalid"
+        files.controller.setEnabled(false)
+        assertEquals("{invalid", files.content)
+        assertTrue(files.controller.state.value.config.enabled)
+        assertTrue(files.toasts.isNotEmpty())
     }
 }

@@ -2,10 +2,10 @@ package io.github.nku100.webui.app
 
 import io.github.nku100.webui.ModuleInfo
 import io.github.nku100.webui.data.ConfigRepository
-import io.github.nku100.webui.data.FileStore
 import io.github.nku100.webui.data.ModuleConfig
 import io.github.nku100.webui.data.ModuleRepository
 import io.github.nku100.webui.data.PackageSettings
+import io.github.nku100.webui.data.TestConfigFileStore
 import io.github.nku100.webui.platform.RootEnvironment
 import io.github.nku100.webui.platform.RootImplementation
 import io.github.nku100.webui.ui.screen.settings.UpdateChannel
@@ -23,7 +23,7 @@ class ModuleControllerTest {
     private class FakeFileStore(
         val files: MutableMap<String, String> = mutableMapOf(),
         var failWrites: Boolean = false,
-    ) : FileStore {
+    ) : TestConfigFileStore() {
         override suspend fun exists(path: String): Boolean = path in files
 
         override suspend fun read(path: String): String =
@@ -46,13 +46,13 @@ class ModuleControllerTest {
     fun loadPublishesConfigMetadataRootAndChannel() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val configRepository = ConfigRepository(files)
-        configRepository.save(
+        configRepository.update {
             ModuleConfig(
                 targetPackages = listOf("com.example.app"),
                 enabled = false,
                 themeMode = "DARK",
-            ),
-        )
+            )
+        }
         val environment = RootEnvironment(true, RootImplementation.KERNEL_SU, "v3.3.2")
         val controller = createController(
             files = files,
@@ -114,7 +114,7 @@ class ModuleControllerTest {
     fun configSaveFailureRestoresPreviousConfigAndToasts() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val configRepository = ConfigRepository(files)
-        configRepository.save(ModuleConfig(enabled = true, pageScale = 1f))
+        configRepository.update { ModuleConfig(enabled = true, pageScale = 1f) }
         val toasts = mutableListOf<String>()
         val controller = createController(
             files = files,
@@ -138,7 +138,6 @@ class ModuleControllerTest {
     fun channelWriteFailureRestoresPreviousChannelAndToasts() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val configRepository = ConfigRepository(files)
-        configRepository.save(ModuleConfig())
         val toasts = mutableListOf<String>()
         val controller = createController(
             files = files,
@@ -163,7 +162,6 @@ class ModuleControllerTest {
     fun targetToggleAndPackageSettingsPersistThroughConfigRepository() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val configRepository = ConfigRepository(files)
-        configRepository.save(ModuleConfig())
         val controller = createController(
             files = files,
             configRepository = configRepository,
@@ -178,10 +176,146 @@ class ModuleControllerTest {
         assertEquals(listOf("com.example.app"), configRepository.load().targetPackages)
 
         val settings = PackageSettings(logLevel = "WARN", logTag = "Sample", dumpStackTrace = true, note = "note")
-        controller.savePackageSettings("com.example.app", settings)
-        yield()
+        assertTrue(controller.savePackageSettings("com.example.app", PackageSettings(), settings))
         assertEquals(settings, controller.state.value.config.packageSettings["com.example.app"])
         assertEquals(settings, configRepository.load().packageSettings["com.example.app"])
+    }
+
+    private suspend fun withTwoClients(
+        scope: CoroutineScope,
+        check: suspend (ModuleController, ModuleController, ConfigRepository) -> Unit,
+    ) {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val disk = ConfigRepository(files)
+        val first = createController(files, ConfigRepository(files), scope = scope)
+        val second = createController(files, ConfigRepository(files), scope = scope)
+        first.load()
+        second.load()
+        yield()
+        assertTrue(first.state.value.configReady && second.state.value.configReady)
+        check(first, second, disk)
+    }
+
+    @Test
+    fun twoClientsPreserveGlobalSwitchWhenChangingTheme() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            a.setEnabled(false)
+            yield()
+            assertFalse(disk.load().enabled)
+            b.setEnableBlur(false)
+            yield()
+            assertFalse(disk.load().enableBlur)
+            assertFalse(disk.load().enabled, "Closing blur must keep the global switch disabled")
+        }
+    }
+
+    @Test
+    fun twoClientsPreserveBothTargetSelections() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            a.toggleTargetPackage("com.test.one", true)
+            yield()
+            assertEquals(listOf("com.test.one"), disk.load().targetPackages)
+            b.toggleTargetPackage("com.test.two", true)
+            yield()
+            assertEquals(setOf("com.test.one", "com.test.two"), disk.load().targetPackages.toSet())
+        }
+    }
+
+    @Test
+    fun twoClientsPreserveSiblingFieldsEvenWhenAStaleFormIsSubmittedAfterReload() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            val form = b.packageSettings("com.test.one")
+            a.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(logTag = "keep-me"))
+            b.load()
+            yield()
+            assertEquals("keep-me", b.packageSettings("com.test.one").logTag)
+            b.savePackageSettings("com.test.one", form, form.copy(note = "new note"))
+            val profile = disk.load().packageSettings.getValue("com.test.one")
+            assertEquals("new note", profile.note)
+            assertEquals("keep-me", profile.logTag)
+        }
+    }
+
+    @Test
+    fun twoClientsKeepNewestNoteWhenRefreshingHomeBeforeSaving() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            a.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(note = "keep-me"))
+            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.note)
+            b.refreshRoot()
+            yield()
+            b.setNavigationBadgeEnabled(false)
+            yield()
+            assertFalse(disk.load().enableNavigationBadge)
+            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.note)
+        }
+    }
+
+    @Test
+    fun twoClientsFullReloadControl() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            a.setEnabled(false)
+            yield()
+            assertFalse(disk.load().enabled)
+            b.load()
+            yield()
+            assertFalse(b.state.value.config.enabled)
+            b.setEnableBlur(false)
+            yield()
+            assertFalse(disk.load().enableBlur)
+            assertFalse(disk.load().enabled)
+        }
+    }
+
+    @Test
+    fun twoClientsRejectWholeEditIfOneRequestedFieldConflicts() = runBlocking {
+        withTwoClients(this) { first, second, disk ->
+            first.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(note = "remote"))
+            val requested = PackageSettings(note = "local", dumpStackTrace = true)
+            assertFalse(second.savePackageSettings("com.test.one", PackageSettings(), requested))
+            val stored = disk.load()
+            assertEquals(PackageSettings(note = "remote"), stored.packageSettings["com.test.one"])
+            assertEquals(stored, second.state.value.config)
+        }
+    }
+
+    @Test
+    fun twoClientsAgreeingOnSameValueSucceedsWithFreshState() = runBlocking {
+        withTwoClients(this) { first, second, disk ->
+            first.setEnabled(false)
+            first.setEnableBlur(false)
+            second.setEnabled(false)
+            val stored = disk.load()
+            assertFalse(stored.enabled)
+            assertFalse(stored.enableBlur)
+            assertEquals(stored, second.state.value.config)
+        }
+    }
+
+    @Test
+    fun draftMatchingDiskSucceedsEvenIfTheLocalPreviewWouldConflict() = runBlocking {
+        withTwoClients(this) { a, b, disk ->
+            val original = b.packageSettings("com.test.one")
+            val intermediate = original.copy(note = "first edit")
+            val desired = original.copy(note = "final value")
+            assertTrue(a.savePackageSettings("com.test.one", original, intermediate))
+            b.load()
+            yield()
+            assertEquals(intermediate, b.packageSettings("com.test.one"))
+            assertTrue(a.savePackageSettings("com.test.one", intermediate, desired))
+            assertTrue(b.savePackageSettings("com.test.one", original, desired))
+            assertEquals(desired, b.packageSettings("com.test.one"))
+            assertEquals(disk.load(), b.state.value.config)
+        }
+    }
+
+    @Test
+    fun twoClientsCannotOverwriteEachOthersPageScale() = runBlocking {
+        withTwoClients(this) { first, second, disk ->
+            first.setPageScale(0.9f)
+            second.setPageScale(1.1f)
+            assertEquals(0.9f, disk.load().pageScale)
+            assertEquals(0.9f, second.state.value.config.pageScale)
+        }
     }
 
     private fun createController(

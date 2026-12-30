@@ -93,6 +93,8 @@
 
     <!-- Search and shared actions -->
     <string name="cancel">取消</string>
+    <string name="config_conflict">设置已在其他位置更改，请核对后重试。</string>
+    <string name="config_conflicting_value">其他位置已改为“%1$s”，请核对后再保存。</string>
     <string name="save">保存</string>
     <string name="ok">确定</string>
     <string name="search">搜索</string>

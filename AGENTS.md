@@ -96,7 +96,8 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 - `AppContainer` constructs repositories, controllers, and `PackageActions` once for the application.
 - `AppViewModel` owns the container, starts loads, and synchronizes target packages and configured packages from `ModuleController` into `AppsController`.
 - `FileStore`, `LogFileStore`, `CommandRunner`, and `PackageInventory` isolate platform access for host tests.
-- `ConfigRepository` preserves `ModuleConfig` JSON fields and defaults at `/data/adb/<moduleId>/config.json`.
+- `ConfigRepository.update` replays a pure edit against the latest `/data/adb/<moduleId>/config.json`. Use `mergeField` with the value seen by the user, the requested value, and the current value. Extend `PackageSettings.mergeEdits` for new editable fields. Never write a cached whole config.
+- APK and WebUI publish a staged file under the same `config.json.lock` after comparing the original bytes. A conflicting edit aborts the whole save. Keep the user's draft until the save succeeds.
 - `ModuleRepository` reads runtime metadata from `module.prop` and rewrites stable/beta `updateJson` URLs.
 - `LogRepository` lists and reads `/data/adb/<moduleId>/logs/YYYY-MM-DD[-N].log` pages, returning at most the last 1000 lines per page; parsing and filtering remain pure common code. Legacy `module.log` files are ignored.
 - `PackageActions` validates package names and builds quoted launch, force-stop, and restart commands.
