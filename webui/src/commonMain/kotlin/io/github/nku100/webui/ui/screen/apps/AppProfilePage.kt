@@ -65,7 +65,7 @@ data class AppProfileUiState(
 
 data class AppProfileActions(
     val onBack: () -> Unit,
-    val onChangeSettings: (before: PackageSettings, requested: PackageSettings) -> Unit,
+    val onChangeSettings: (PackageSettings.() -> PackageSettings) -> Unit,
     val onSaveText: suspend (before: PackageSettings, requested: PackageSettings) -> Boolean,
     val onToggleTarget: (enabled: Boolean) -> Unit,
     val onLaunchApp: () -> Unit = {},
@@ -220,7 +220,7 @@ fun AppProfilePage(
                         selectedIndex = logLevelOptions.indexOf(settings.logLevel).coerceAtLeast(0),
                         onExpandedChange = { expanded.value = it },
                         onSelectedIndexChange = { idx ->
-                            actions.onChangeSettings(settings, settings.copy(logLevel = logLevelOptions[idx]))
+                            actions.onChangeSettings { copy(logLevel = logLevelOptions[idx]) }
                         },
                     )
                     SwitchPreference(
@@ -228,7 +228,7 @@ fun AppProfilePage(
                         summary = stringResource(Res.string.dump_stack_trace_summary),
                         checked = settings.dumpStackTrace,
                         onCheckedChange = { enabled ->
-                            actions.onChangeSettings(settings, settings.copy(dumpStackTrace = enabled))
+                            actions.onChangeSettings { copy(dumpStackTrace = enabled) }
                         },
                     )
                 }

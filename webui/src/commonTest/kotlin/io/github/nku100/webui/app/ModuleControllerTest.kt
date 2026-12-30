@@ -10,7 +10,9 @@ import io.github.nku100.webui.platform.RootEnvironment
 import io.github.nku100.webui.platform.RootImplementation
 import io.github.nku100.webui.ui.screen.settings.UpdateChannel
 import io.github.nku100.webui.ui.theme.ThemeMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -23,6 +25,7 @@ class ModuleControllerTest {
     private class FakeFileStore(
         val files: MutableMap<String, String> = mutableMapOf(),
         var failWrites: Boolean = false,
+        val writeGate: CompletableDeferred<Unit>? = null,
     ) : TestConfigFileStore() {
         override suspend fun exists(path: String): Boolean = path in files
 
@@ -30,6 +33,7 @@ class ModuleControllerTest {
             files[path] ?: error("Missing file: $path")
 
         override suspend fun write(path: String, content: String) {
+            writeGate?.await()
             if (failWrites) error("write failed")
             files[path] = content
         }
@@ -309,13 +313,59 @@ class ModuleControllerTest {
     }
 
     @Test
-    fun twoClientsCannotOverwriteEachOthersPageScale() = runBlocking {
-        withTwoClients(this) { first, second, disk ->
-            first.setPageScale(0.9f)
-            second.setPageScale(1.1f)
-            assertEquals(0.9f, disk.load().pageScale)
-            assertEquals(0.9f, second.state.value.config.pageScale)
+    fun queuedScaleChangesKeepTheLastSelection() = runBlocking {
+        val saved = saveWhileBusy {
+            setPageScale(1.1f)
+            setPageScale(1f)
         }
+        assertEquals(1f, saved.pageScale)
+    }
+
+    @Test
+    fun queuedScaleCanReturnToItsOriginalValue() = runBlocking {
+        val saved = saveWhileBusy {
+            setPageScale(1.1f)
+            setPageScale(0.9f)
+        }
+        assertEquals(0.9f, saved.pageScale)
+    }
+
+    @Test
+    fun queuedProfileChangesKeepTheLastLevelAndSiblingFields() = runBlocking {
+        val name = "com.test.one"
+        val saved = saveWhileBusy {
+            changePackageSettings(name) { copy(logLevel = "DEBUG") }
+            changePackageSettings(name) { copy(dumpStackTrace = true) }
+            changePackageSettings(name) { copy(logLevel = "WARN") }
+        }
+        assertEquals(PackageSettings(logLevel = "WARN", dumpStackTrace = true), saved.packageSettings[name])
+    }
+
+    private suspend fun saveWhileBusy(edit: ModuleController.() -> Unit): ModuleConfig {
+        val gate = CompletableDeferred<Unit>()
+        val files = FakeFileStore(
+            mutableMapOf(
+                ModuleInfo.MODULE_PROP_PATH to moduleProp,
+                ModuleInfo.CONFIG_PATH to """{"pageScale":0.9}""",
+            ),
+            writeGate = gate,
+        )
+        val disk = ConfigRepository(files)
+        val toasts = mutableListOf<String>()
+        val controller = coroutineScope {
+            val client = createController(files, disk, toasts = toasts, scope = this)
+            client.load()
+            assertTrue(client.state.value.configReady)
+            client.setNavigationBadgeEnabled(false)
+            client.edit()
+            gate.complete(Unit)
+            client
+        }
+        val saved = disk.load()
+        assertFalse(saved.enableNavigationBadge)
+        assertEquals(saved, controller.state.value.config)
+        assertTrue(toasts.isEmpty(), toasts.toString())
+        return saved
     }
 
     private fun createController(
