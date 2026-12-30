@@ -1,11 +1,14 @@
 package io.github.nku100.webui.app
 
 import androidx.compose.runtime.Immutable
+import io.github.nku100.webui.data.ConfigConflict
 import io.github.nku100.webui.data.ConfigRepository
 import io.github.nku100.webui.data.ModuleConfig
 import io.github.nku100.webui.data.ModuleMetadata
 import io.github.nku100.webui.data.ModuleRepository
 import io.github.nku100.webui.data.PackageSettings
+import io.github.nku100.webui.data.mergeEdits
+import io.github.nku100.webui.data.mergeField
 import io.github.nku100.webui.data.withTargetPackageEnabled
 import io.github.nku100.webui.platform.RootEnvironment
 import io.github.nku100.webui.ui.screen.settings.UpdateChannel
@@ -45,6 +48,7 @@ class ModuleController(
     private val rootEnvironment: suspend () -> RootEnvironment,
     private val toast: (String) -> Unit,
     private val scope: CoroutineScope,
+    private val notifyConflict: suspend () -> Unit = { toast("Configuration changed elsewhere. Review your changes and try again.") },
 ) {
     private val _state = MutableStateFlow(ModuleState())
     val state: StateFlow<ModuleState> = _state.asStateFlow()
@@ -110,33 +114,54 @@ class ModuleController(
         result.error
     }
 
-    fun setEnabled(enabled: Boolean) = persistConfig { it.copy(enabled = enabled) }
+    fun setEnabled(enabled: Boolean) =
+        setField(ModuleConfig::enabled, enabled) { copy(enabled = it) }
 
-    fun setThemeMode(mode: ThemeMode) = persistConfig { it.copy(themeMode = mode.name) }
+    fun setThemeMode(mode: ThemeMode) =
+        setField(ModuleConfig::themeMode, mode.name) { copy(themeMode = it) }
 
-    fun setEnableMonet(enabled: Boolean) = persistConfig { it.copy(enableMonet = enabled) }
+    fun setEnableMonet(enabled: Boolean) =
+        setField(ModuleConfig::enableMonet, enabled) { copy(enableMonet = it) }
 
     fun setPageScale(scale: Float) =
-        persistConfig { it.copy(pageScale = normalizePageScale(scale)) }
+        setField(ModuleConfig::pageScale, normalizePageScale(scale)) { copy(pageScale = it) }
 
     fun setNavigationBadgeEnabled(enabled: Boolean) =
-        persistConfig { it.copy(enableNavigationBadge = enabled) }
+        setField(ModuleConfig::enableNavigationBadge, enabled) { copy(enableNavigationBadge = it) }
 
-    fun setEnableBlur(enabled: Boolean) = persistConfig { it.copy(enableBlur = enabled) }
+    fun setEnableBlur(enabled: Boolean) =
+        setField(ModuleConfig::enableBlur, enabled) { copy(enableBlur = it) }
 
     fun setEnableFloatingBottomBar(enabled: Boolean) =
-        persistConfig { it.copy(enableFloatingBottomBar = enabled) }
+        setField(ModuleConfig::enableFloatingBottomBar, enabled) { copy(enableFloatingBottomBar = it) }
 
     fun setEnableFloatingBottomBarBlur(enabled: Boolean) =
-        persistConfig { it.copy(enableFloatingBottomBarBlur = enabled) }
+        setField(ModuleConfig::enableFloatingBottomBarBlur, enabled) { copy(enableFloatingBottomBarBlur = it) }
 
     fun toggleTargetPackage(packageName: String, enabled: Boolean) =
-        persistConfig { it.withTargetPackageEnabled(packageName, enabled) }
+        setField({ packageName in it.targetPackages }, enabled) { withTargetPackageEnabled(packageName, it) }
 
-    fun savePackageSettings(packageName: String, settings: PackageSettings) =
-        persistConfig { config ->
-            config.copy(packageSettings = config.packageSettings + (packageName to settings))
+    private fun <T> setField(read: (ModuleConfig) -> T, value: T, write: ModuleConfig.(T) -> ModuleConfig) {
+        val before = read(_state.value.config)
+        launchNow {
+            persistConfigNow { current -> current.write(mergeField(before, value, read(current))) }
         }
+    }
+
+    fun changePackageSettings(packageName: String, before: PackageSettings, requested: PackageSettings) {
+        launchNow { savePackageSettings(packageName, before, requested) }
+    }
+
+    suspend fun savePackageSettings(
+        packageName: String,
+        before: PackageSettings,
+        requested: PackageSettings,
+        inlineConflict: Boolean = false,
+    ): Boolean = persistConfigNow(inlineConflict) { config ->
+        val current = config.packageSettings[packageName] ?: PackageSettings()
+        val merged = current.mergeEdits(before, requested)
+        if (merged == current) config else config.copy(packageSettings = config.packageSettings + (packageName to merged))
+    }
 
     fun setUpdateChannel(channel: UpdateChannel) {
         launchNow {
@@ -198,45 +223,49 @@ class ModuleController(
     fun packageSettings(packageName: String): PackageSettings =
         _state.value.config.packageSettings[packageName] ?: PackageSettings()
 
-    private fun persistConfig(transform: (ModuleConfig) -> ModuleConfig) {
-        launchNow {
-            persistConfigNow(transform)
-        }
-    }
-
-    private suspend fun persistConfigNow(transform: (ModuleConfig) -> ModuleConfig): Boolean {
+    private suspend fun persistConfigNow(
+        inlineConflict: Boolean = false,
+        transform: (ModuleConfig) -> ModuleConfig,
+    ): Boolean {
         // A failed read leaves display defaults in memory. Never write them back as a full config.
         if (!_state.value.configReady) {
             toast("Cannot save changes until the configuration is loaded.")
             return false
         }
         return configMutex.withLock {
-            val current = _state.value
-            if (!current.configReady) return@withLock false
-            val previous = current.config
-            val next = transform(previous)
-            if (next == previous) return@withLock true
-            _state.update {
-                it.copy(config = next, themeMode = resolveThemeMode(next))
-            }
+            val state = _state.value
+            if (!state.configReady) return@withLock false
+            var confirmed = state.config
             try {
-                configRepository.save(next)
+                // The local preview may be older than a change already accepted on disk.
+                try {
+                    publishConfig(transform(confirmed))
+                } catch (_: ConfigConflict) {
+                    // Only the fresh snapshot below can establish a conflict.
+                }
+                val saved = configRepository.update { latest ->
+                    confirmed = latest
+                    transform(latest)
+                }
+                publishConfig(saved)
                 true
             } catch (error: CancellationException) {
-                restoreConfig(previous)
+                publishConfig(confirmed)
                 throw error
+            } catch (conflict: ConfigConflict) {
+                publishConfig(confirmed)
+                if (!inlineConflict || conflict.contended) notifyConflict()
+                false
             } catch (error: Throwable) {
-                restoreConfig(previous)
+                publishConfig(confirmed)
                 toast("Failed to save config: ${error.message ?: "unknown error"}")
                 false
             }
         }
     }
 
-    private fun restoreConfig(previous: ModuleConfig) {
-        _state.update {
-            it.copy(config = previous, themeMode = resolveThemeMode(previous))
-        }
+    private fun publishConfig(config: ModuleConfig) {
+        _state.update { it.copy(config = config, themeMode = resolveThemeMode(config)) }
     }
 
     private fun launchNow(block: suspend () -> Unit) {

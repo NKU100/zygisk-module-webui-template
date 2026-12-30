@@ -65,7 +65,8 @@ data class AppProfileUiState(
 
 data class AppProfileActions(
     val onBack: () -> Unit,
-    val onSaveSettings: (PackageSettings) -> Unit,
+    val onChangeSettings: (before: PackageSettings, requested: PackageSettings) -> Unit,
+    val onSaveText: suspend (before: PackageSettings, requested: PackageSettings) -> Boolean,
     val onToggleTarget: (enabled: Boolean) -> Unit,
     val onLaunchApp: () -> Unit = {},
     val onForceStopApp: () -> Unit = {},
@@ -219,14 +220,16 @@ fun AppProfilePage(
                         selectedIndex = logLevelOptions.indexOf(settings.logLevel).coerceAtLeast(0),
                         onExpandedChange = { expanded.value = it },
                         onSelectedIndexChange = { idx ->
-                            actions.onSaveSettings(settings.copy(logLevel = logLevelOptions[idx]))
+                            actions.onChangeSettings(settings, settings.copy(logLevel = logLevelOptions[idx]))
                         },
                     )
                     SwitchPreference(
                         title = stringResource(Res.string.dump_stack_trace),
                         summary = stringResource(Res.string.dump_stack_trace_summary),
                         checked = settings.dumpStackTrace,
-                        onCheckedChange = { actions.onSaveSettings(settings.copy(dumpStackTrace = it)) },
+                        onCheckedChange = { enabled ->
+                            actions.onChangeSettings(settings, settings.copy(dumpStackTrace = enabled))
+                        },
                     )
                 }
             }
@@ -247,7 +250,9 @@ fun AppProfilePage(
                         value = settings.logTag,
                         dialogSummary = stringResource(Res.string.custom_tag_hint),
                         singleLine = true,
-                        onSave = { actions.onSaveSettings(settings.copy(logTag = it)) },
+                        onSave = { before, value ->
+                            actions.onSaveText(settings.copy(logTag = before), settings.copy(logTag = value))
+                        },
                     )
                 }
             }
@@ -264,7 +269,9 @@ fun AppProfilePage(
                         value = settings.note,
                         dialogSummary = stringResource(Res.string.note_placeholder),
                         singleLine = false,
-                        onSave = { actions.onSaveSettings(settings.copy(note = it)) },
+                        onSave = { before, value ->
+                            actions.onSaveText(settings.copy(note = before), settings.copy(note = value))
+                        },
                     )
                 }
             }

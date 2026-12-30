@@ -93,6 +93,8 @@
 
     <!-- Search and shared actions -->
     <string name="cancel">Cancel</string>
+    <string name="config_conflict">Settings changed elsewhere. Review them and try again.</string>
+    <string name="config_conflicting_value">Changed elsewhere to “%1$s”. Review before saving again.</string>
     <string name="save">Save</string>
     <string name="ok">OK</string>
     <string name="search">Search</string>

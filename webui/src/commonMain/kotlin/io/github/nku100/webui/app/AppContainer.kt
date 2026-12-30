@@ -9,9 +9,12 @@ import io.github.nku100.webui.data.PlatformCommandRunner
 import io.github.nku100.webui.data.PlatformFileStore
 import io.github.nku100.webui.data.PlatformLogFileStore
 import io.github.nku100.webui.data.PlatformPackageInventory
+import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.config_conflict
 import io.github.nku100.webui.platform.PlatformBridge
 import io.github.nku100.webui.platform.RootAccess
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.getString
 
 class AppContainer(
     val moduleController: ModuleController,
@@ -27,6 +30,7 @@ class AppContainer(
                 rootEnvironment = { RootAccess.environment(PlatformCommandRunner::exec) },
                 toast = PlatformBridge::toast,
                 scope = scope,
+                notifyConflict = { PlatformBridge.toast(getString(Res.string.config_conflict)) },
             )
             return AppContainer(
                 moduleController = moduleController,

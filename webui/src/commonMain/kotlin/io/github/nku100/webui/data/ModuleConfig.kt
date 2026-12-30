@@ -63,6 +63,13 @@ data class PackageSettings(
     val note: String = "",
 )
 
+internal fun PackageSettings.mergeEdits(before: PackageSettings, requested: PackageSettings) = copy(
+    logLevel = mergeField(before.logLevel, requested.logLevel, logLevel),
+    logTag = mergeField(before.logTag, requested.logTag, logTag),
+    dumpStackTrace = mergeField(before.dumpStackTrace, requested.dumpStackTrace, dumpStackTrace),
+    note = mergeField(before.note, requested.note, note),
+)
+
 /** Package names with at least one non-default per-package setting. */
 fun ModuleConfig.configuredPackages(): Set<String> =
     packageSettings.filterValues { it != PackageSettings() }.keys.toSet()
