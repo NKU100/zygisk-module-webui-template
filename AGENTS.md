@@ -13,10 +13,10 @@ The KernelSU WebView path uses only raw `window.ksu` APIs: `exec`, `toast`, `ena
 
 ## Documentation Lifecycle
 
-- Keep durable design decisions in `docs/superpowers/specs/` or relevant user-facing documentation.
-- Treat files under `docs/superpowers/plans/` as temporary execution plans; do not commit them.
-- If a plan contains a decision that remains useful after the task, extract it into a spec or user-facing documentation before committing.
-- Before committing, inspect the staged file list and remove session notes, temporary plans, and other process artifacts.
+- Commit design specs under `docs/superpowers/specs/` on the feature branch. Before merging into `master`, remove those specs with `git rm` and commit the removal on that branch. Earlier commits preserve the designs.
+- Keep execution plans in `docs/superpowers/plans/` and never commit them.
+- Record lasting decisions in the relevant user guide or developer documentation.
+- Before committing, check that the staged files contain no session notes, plans, or other temporary artifacts.
 
 ## Build Commands
 
