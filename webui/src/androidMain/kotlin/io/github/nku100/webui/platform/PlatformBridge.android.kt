@@ -31,17 +31,29 @@ actual object PlatformBridge {
     private fun shellEscape(arg: String): String =
         "'${arg.replace("'", "'\\''")}'"
 
-    actual suspend fun exec(command: String): ShellResult = withContext(Dispatchers.IO) {
+    actual suspend fun exec(command: String): ShellResult = executeRootCommand(command, 60)
+
+    private suspend fun executeRootCommand(
+        command: String,
+        timeoutSeconds: Long,
+        input: String? = null,
+    ): ShellResult = withContext(Dispatchers.IO) {
         try {
             val process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
             try {
                 coroutineScope {
                     val stdout = async(Dispatchers.IO) { process.inputStream.bufferedReader().use { it.readText() } }
                     val stderr = async(Dispatchers.IO) { process.errorStream.bufferedReader().use { it.readText() } }
-                    if (!process.waitFor(60, TimeUnit.SECONDS)) {
+                    val stdin = input?.let { text ->
+                        async(Dispatchers.IO) {
+                            process.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                        }
+                    }
+                    if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                         process.destroyForcibly()
                         ShellResult(-1, stdout.await(), "Root command timed out: ${stderr.await()}")
                     } else {
+                        stdin?.await()
                         ShellResult(process.exitValue(), stdout.await(), stderr.await())
                     }
                 }
@@ -107,14 +119,10 @@ actual object PlatformBridge {
     }
 
     actual suspend fun writeFile(path: String, content: String) {
-        withContext(Dispatchers.IO) {
-            val escaped = content.replace("'", "'\\''")
-            val result = exec("printf '%s' '${escaped}' > ${shellEscape(path)}")
-            if (result.errno != 0) {
-                throw IllegalStateException(
-                    "Failed to write $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
-                )
-            }
+        // A large profile list exceeds the single-argument limit of su -c.
+        val result = executeRootCommand("umask 077; cat > ${shellEscape(path)}", 60, content)
+        check(result.errno == 0) {
+            "Failed to write $path: ${result.stderr.ifBlank { "errno=${result.errno}" }}"
         }
     }
 
