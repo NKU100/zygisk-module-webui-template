@@ -214,8 +214,8 @@ fun App(viewModel: AppViewModel) {
                                 ),
                                 actions = AppProfileActions(
                                     onBack = { navigator.pop() },
-                                    onChangeSettings = { before, settings ->
-                                        container.moduleController.changePackageSettings(key.packageName, before, settings)
+                                    onChangeSettings = { edit ->
+                                        container.moduleController.changePackageSettings(key.packageName, edit)
                                     },
                                     onSaveText = { before, settings ->
                                         container.moduleController.savePackageSettings(

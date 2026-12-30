@@ -8,7 +8,6 @@ import io.github.nku100.webui.data.ModuleMetadata
 import io.github.nku100.webui.data.ModuleRepository
 import io.github.nku100.webui.data.PackageSettings
 import io.github.nku100.webui.data.mergeEdits
-import io.github.nku100.webui.data.mergeField
 import io.github.nku100.webui.data.withTargetPackageEnabled
 import io.github.nku100.webui.platform.RootEnvironment
 import io.github.nku100.webui.ui.screen.settings.UpdateChannel
@@ -114,43 +113,34 @@ class ModuleController(
         result.error
     }
 
-    fun setEnabled(enabled: Boolean) =
-        setField(ModuleConfig::enabled, enabled) { copy(enabled = it) }
+    fun setEnabled(enabled: Boolean) = updateConfig { copy(enabled = enabled) }
 
-    fun setThemeMode(mode: ThemeMode) =
-        setField(ModuleConfig::themeMode, mode.name) { copy(themeMode = it) }
+    fun setThemeMode(mode: ThemeMode) = updateConfig { copy(themeMode = mode.name) }
 
-    fun setEnableMonet(enabled: Boolean) =
-        setField(ModuleConfig::enableMonet, enabled) { copy(enableMonet = it) }
+    fun setEnableMonet(enabled: Boolean) = updateConfig { copy(enableMonet = enabled) }
 
-    fun setPageScale(scale: Float) =
-        setField(ModuleConfig::pageScale, normalizePageScale(scale)) { copy(pageScale = it) }
+    fun setPageScale(scale: Float) = updateConfig { copy(pageScale = normalizePageScale(scale)) }
 
     fun setNavigationBadgeEnabled(enabled: Boolean) =
-        setField(ModuleConfig::enableNavigationBadge, enabled) { copy(enableNavigationBadge = it) }
+        updateConfig { copy(enableNavigationBadge = enabled) }
 
-    fun setEnableBlur(enabled: Boolean) =
-        setField(ModuleConfig::enableBlur, enabled) { copy(enableBlur = it) }
+    fun setEnableBlur(enabled: Boolean) = updateConfig { copy(enableBlur = enabled) }
 
     fun setEnableFloatingBottomBar(enabled: Boolean) =
-        setField(ModuleConfig::enableFloatingBottomBar, enabled) { copy(enableFloatingBottomBar = it) }
+        updateConfig { copy(enableFloatingBottomBar = enabled) }
 
     fun setEnableFloatingBottomBarBlur(enabled: Boolean) =
-        setField(ModuleConfig::enableFloatingBottomBarBlur, enabled) { copy(enableFloatingBottomBarBlur = it) }
+        updateConfig { copy(enableFloatingBottomBarBlur = enabled) }
 
     fun toggleTargetPackage(packageName: String, enabled: Boolean) =
-        setField({ packageName in it.targetPackages }, enabled) { withTargetPackageEnabled(packageName, it) }
+        updateConfig { withTargetPackageEnabled(packageName, enabled) }
 
-    private fun <T> setField(read: (ModuleConfig) -> T, value: T, write: ModuleConfig.(T) -> ModuleConfig) {
-        val before = read(_state.value.config)
-        launchNow {
-            persistConfigNow { current -> current.write(mergeField(before, value, read(current))) }
-        }
+    private fun updateConfig(edit: ModuleConfig.() -> ModuleConfig) {
+        launchNow { persistConfigNow(transform = edit) }
     }
 
-    fun changePackageSettings(packageName: String, before: PackageSettings, requested: PackageSettings) {
-        launchNow { savePackageSettings(packageName, before, requested) }
-    }
+    fun changePackageSettings(packageName: String, edit: PackageSettings.() -> PackageSettings) =
+        updateConfig { withPackageEdit(packageName, edit) }
 
     suspend fun savePackageSettings(
         packageName: String,
@@ -158,9 +148,16 @@ class ModuleController(
         requested: PackageSettings,
         inlineConflict: Boolean = false,
     ): Boolean = persistConfigNow(inlineConflict) { config ->
-        val current = config.packageSettings[packageName] ?: PackageSettings()
-        val merged = current.mergeEdits(before, requested)
-        if (merged == current) config else config.copy(packageSettings = config.packageSettings + (packageName to merged))
+        config.withPackageEdit(packageName) { mergeEdits(before, requested) }
+    }
+
+    private fun ModuleConfig.withPackageEdit(
+        packageName: String,
+        edit: PackageSettings.() -> PackageSettings,
+    ): ModuleConfig {
+        val current = packageSettings[packageName] ?: PackageSettings()
+        val next = current.edit()
+        return if (next == current) this else copy(packageSettings = packageSettings + (packageName to next))
     }
 
     fun setUpdateChannel(channel: UpdateChannel) {
