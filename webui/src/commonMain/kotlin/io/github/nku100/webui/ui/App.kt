@@ -37,6 +37,7 @@ import io.github.nku100.webui.ui.component.GlassMenuHost
 import io.github.nku100.webui.ui.component.LocalOverlayBackState
 import io.github.nku100.webui.ui.component.OverlayBackState
 import io.github.nku100.webui.ui.component.SearchPanelState
+import io.github.nku100.webui.ui.document.DocumentPage
 import io.github.nku100.webui.ui.navigation.LocalNavigator
 import io.github.nku100.webui.ui.navigation.Route
 import io.github.nku100.webui.ui.navigation.rememberNavigator
@@ -201,7 +202,22 @@ fun App(viewModel: AppViewModel) {
                         AboutPage(
                             bottomPadding = navigationBarBottomPadding(),
                             onBack = { navigator.pop() },
-                            moduleAuthor = moduleState.moduleMetadata.author,
+                            metadata = moduleState.moduleMetadata,
+                            visible = hostVisible && navigator.current() == Route.About,
+                            onOpenNotices = { navigator.push(Route.Document("THIRD_PARTY_NOTICES.md")) },
+                            enableBlur = config.enableBlur,
+                        )
+                    }
+                    entry<Route.Document> { key ->
+                        DocumentPage(
+                            path = key.path,
+                            bottomPadding = navigationBarBottomPadding(),
+                            onOpenDocument = { path ->
+                                if (navigator.current() == key && path != key.path) {
+                                    navigator.push(Route.Document(path))
+                                }
+                            },
+                            onBack = { navigator.pop() },
                             enableBlur = config.enableBlur,
                         )
                     }
