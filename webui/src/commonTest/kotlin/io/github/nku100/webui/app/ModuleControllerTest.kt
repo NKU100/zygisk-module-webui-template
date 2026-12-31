@@ -411,7 +411,7 @@ class ModuleControllerTest {
         assertEquals(listOf("com.example.app"), controller.state.value.config.targetPackages)
         assertEquals(listOf("com.example.app"), configRepository.load().targetPackages)
 
-        val settings = PackageSettings(logLevel = "WARN", logTag = "Sample", dumpStackTrace = true, note = "note")
+        val settings = PackageSettings(logLevel = "WARN", logTag = "Sample")
         assertTrue(controller.savePackageSettings("com.example.app", PackageSettings(), settings))
         assertEquals(settings, controller.state.value.config.packageSettings["com.example.app"])
         assertEquals(settings, configRepository.load().packageSettings["com.example.app"])
@@ -461,28 +461,29 @@ class ModuleControllerTest {
     fun twoClientsPreserveSiblingFieldsEvenWhenAStaleFormIsSubmittedAfterReload() = runBlocking {
         withTwoClients(this) { a, b, disk ->
             val form = b.packageSettings("com.test.one")
-            a.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(logTag = "keep-me"))
+            a.changePackageSettings("com.test.one") { copy(logLevel = "WARN") }
+            yield()
             b.load()
             yield()
-            assertEquals("keep-me", b.packageSettings("com.test.one").logTag)
-            b.savePackageSettings("com.test.one", form, form.copy(note = "new note"))
+            assertEquals("WARN", b.packageSettings("com.test.one").logLevel)
+            assertTrue(b.savePackageSettings("com.test.one", form, form.copy(logTag = "Sample")))
             val profile = disk.load().packageSettings.getValue("com.test.one")
-            assertEquals("new note", profile.note)
-            assertEquals("keep-me", profile.logTag)
+            assertEquals("Sample", profile.logTag)
+            assertEquals("WARN", profile.logLevel)
         }
     }
 
     @Test
-    fun twoClientsKeepNewestNoteWhenRefreshingHomeBeforeSaving() = runBlocking {
+    fun twoClientsKeepNewestLogTagWhenRefreshingHomeBeforeSaving() = runBlocking {
         withTwoClients(this) { a, b, disk ->
-            a.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(note = "keep-me"))
-            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.note)
+            a.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(logTag = "keep-me"))
+            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.logTag)
             b.refreshRoot()
             yield()
             b.setNavigationBadgeEnabled(false)
             yield()
             assertFalse(disk.load().enableNavigationBadge)
-            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.note)
+            assertEquals("keep-me", disk.load().packageSettings["com.test.one"]?.logTag)
         }
     }
 
@@ -505,11 +506,11 @@ class ModuleControllerTest {
     @Test
     fun twoClientsRejectWholeEditIfOneRequestedFieldConflicts() = runBlocking {
         withTwoClients(this) { first, second, disk ->
-            first.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(note = "remote"))
-            val requested = PackageSettings(note = "local", dumpStackTrace = true)
+            first.savePackageSettings("com.test.one", PackageSettings(), PackageSettings(logTag = "remote"))
+            val requested = PackageSettings(logTag = "local", logLevel = "WARN")
             assertFalse(second.savePackageSettings("com.test.one", PackageSettings(), requested))
             val stored = disk.load()
-            assertEquals(PackageSettings(note = "remote"), stored.packageSettings["com.test.one"])
+            assertEquals(PackageSettings(logTag = "remote"), stored.packageSettings["com.test.one"])
             assertEquals(stored, second.state.value.config)
         }
     }
@@ -531,8 +532,8 @@ class ModuleControllerTest {
     fun draftMatchingDiskSucceedsEvenIfTheLocalPreviewWouldConflict() = runBlocking {
         withTwoClients(this) { a, b, disk ->
             val original = b.packageSettings("com.test.one")
-            val intermediate = original.copy(note = "first edit")
-            val desired = original.copy(note = "final value")
+            val intermediate = original.copy(logTag = "First")
+            val desired = original.copy(logTag = "Final")
             assertTrue(a.savePackageSettings("com.test.one", original, intermediate))
             b.load()
             yield()
@@ -567,10 +568,10 @@ class ModuleControllerTest {
         val name = "com.test.one"
         val saved = saveWhileBusy {
             changePackageSettings(name) { copy(logLevel = "DEBUG") }
-            changePackageSettings(name) { copy(dumpStackTrace = true) }
+            changePackageSettings(name) { copy(logTag = "Sample") }
             changePackageSettings(name) { copy(logLevel = "WARN") }
         }
-        assertEquals(PackageSettings(logLevel = "WARN", dumpStackTrace = true), saved.packageSettings[name])
+        assertEquals(PackageSettings(logLevel = "WARN", logTag = "Sample"), saved.packageSettings[name])
     }
 
     private suspend fun saveWhileBusy(edit: ModuleController.() -> Unit): ModuleConfig {

@@ -9,13 +9,13 @@ class ModuleConfigTest {
         val config = ModuleConfig(
             packageSettings = mapOf(
                 "com.example.default" to PackageSettings(),
-                "com.example.note" to PackageSettings(note = "keep"),
+                "com.example.tag" to PackageSettings(logTag = "Sample"),
                 "com.example.warn" to PackageSettings(logLevel = "WARN"),
             ),
         )
 
         assertEquals(
-            setOf("com.example.note", "com.example.warn"),
+            setOf("com.example.tag", "com.example.warn"),
             config.configuredPackages(),
         )
     }

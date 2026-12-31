@@ -29,7 +29,8 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 - **Apps and app profiles**
   - KernelSU-style top bar with log, search, sort, and overflow actions
   - App-name or package-name sorting with reverse order, enabled and configured app tiers, system app filter, pull-to-refresh, and application inventory from `ksu.pm()` or Android PackageManager
-  - Per-app target switch, log level, stack-trace setting, custom log tag, note, and launch / force-stop / restart actions
+  - Per-app target switch and launch, force-stop, and restart actions
+  - The sample writes one log entry when a targeted process starts. Each app can set its log level and tag. An empty tag uses the process name.
 - **Logs and configuration**
   - Log reader opened from the Apps top bar, with dated log files, level filtering, top-bar search, selectable detail dialogs, pull-to-refresh, and file clear/delete
   - `ModuleConfig` stored as JSON with the existing field names and defaults

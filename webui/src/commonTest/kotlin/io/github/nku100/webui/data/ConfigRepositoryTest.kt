@@ -69,6 +69,35 @@ class ConfigRepositoryTest {
     }
 
     @Test
+    fun legacyNotesAndStackFlagsDoNotCountAsProfileSettings() = runBlocking {
+        val raw = """
+            {
+              "targetPackages": ["example.note"],
+              "packageSettings": {
+                "example.note": {"note": "keep"},
+                "example.stack": {"dumpStackTrace": true},
+                "example.tag": {"logTag": "Sample", "note": "old"},
+                "example.level": {"logLevel": "WARN", "dumpStackTrace": true}
+              }
+            }
+        """.trimIndent()
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.CONFIG_PATH to raw))
+        val repository = ConfigRepository(files)
+        val loaded = repository.load()
+
+        assertEquals(setOf("example.tag", "example.level"), loaded.configuredPackages())
+        assertEquals(listOf("example.note"), loaded.targetPackages)
+        assertEquals(0, files.writeCount)
+
+        repository.update { it.copy(packageSettings = emptyMap()) }
+        val saved = Json.parseToJsonElement(files.files.getValue(ModuleInfo.CONFIG_PATH)).jsonObject
+        val profiles = saved.getValue("packageSettings").jsonObject
+        assertEquals(Json.parseToJsonElement("""{"note":"old"}"""), profiles["example.tag"])
+        assertEquals(Json.parseToJsonElement("""{"dumpStackTrace":true}"""), profiles["example.level"])
+        assertTrue(repository.load().configuredPackages().isEmpty())
+    }
+
+    @Test
     fun invalidJsonThrowsInsteadOfReturningDefaults() {
         runBlocking {
             val files = FakeFileStore(mutableMapOf(ModuleInfo.CONFIG_PATH to "{broken"))
@@ -120,7 +149,7 @@ class ConfigRepositoryTest {
                       ],
                       "enabled": false,
                       "packageSettings": {
-                        "example.first": {"note": "keep"}
+                        "example.first": {"logTag": "Sample"}
                       }
                     }
                 """.trimIndent(),
@@ -131,7 +160,7 @@ class ConfigRepositoryTest {
 
         assertEquals(listOf("example.first", "example.second"), config.targetPackages)
         assertFalse(config.enabled)
-        assertEquals("keep", config.packageSettings.getValue("example.first").note)
+        assertEquals("Sample", config.packageSettings.getValue("example.first").logTag)
     }
 
     @Test
@@ -222,13 +251,13 @@ class ConfigRepositoryTest {
 
     @Test
     fun editRetainsUnrecognizedFieldsWrittenByAnotherVersion() = runBlocking {
-        val raw = """{"enabled":false,"future":11,"packageSettings":{"app":{"note":"old","extra":[1]}}}"""
+        val raw = """{"enabled":false,"future":11,"packageSettings":{"app":{"logTag":"old","extra":[1]}}}"""
         val files = FakeFileStore(mutableMapOf(ModuleInfo.CONFIG_PATH to raw))
         ConfigRepository(files).update {
-            it.copy(enabled = true, packageSettings = mapOf("app" to PackageSettings(note = "new")))
+            it.copy(enabled = true, packageSettings = mapOf("app" to PackageSettings(logTag = "new")))
         }
         val actual = Json.parseToJsonElement(files.files.getValue(ModuleInfo.CONFIG_PATH)).jsonObject
-        val expected = Json.parseToJsonElement("""{"future":11,"packageSettings":{"app":{"note":"new","extra":[1]}}}""")
+        val expected = Json.parseToJsonElement("""{"future":11,"packageSettings":{"app":{"logTag":"new","extra":[1]}}}""")
         assertEquals(expected, actual)
     }
 }

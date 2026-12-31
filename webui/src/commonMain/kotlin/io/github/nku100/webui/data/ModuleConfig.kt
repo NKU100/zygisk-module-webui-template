@@ -53,21 +53,15 @@ fun ModuleConfig.withTargetPackageEnabled(packageName: String, enabled: Boolean)
  */
 @Serializable
 data class PackageSettings(
-    /** Log level: DEBUG, INFO, WARN */
+    /** Severity of this app's startup log entry. */
     val logLevel: String = "INFO",
-    /** Custom log tag. Defaults to the app's short package name. */
+    /** An empty tag uses the process name. */
     val logTag: String = "",
-    /** Whether to dump the call stack trace in log output. */
-    val dumpStackTrace: Boolean = false,
-    /** Optional note/description for this package. */
-    val note: String = "",
 )
 
 internal fun PackageSettings.mergeEdits(before: PackageSettings, requested: PackageSettings) = copy(
     logLevel = mergeField(before.logLevel, requested.logLevel, logLevel),
     logTag = mergeField(before.logTag, requested.logTag, logTag),
-    dumpStackTrace = mergeField(before.dumpStackTrace, requested.dumpStackTrace, dumpStackTrace),
-    note = mergeField(before.note, requested.note, note),
 )
 
 /** Package names with at least one non-default per-package setting. */
