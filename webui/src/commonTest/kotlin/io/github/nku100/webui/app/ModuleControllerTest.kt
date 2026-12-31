@@ -54,6 +54,31 @@ class ModuleControllerTest {
     """.trimIndent()
 
     @Test
+    fun slowRootProbeDoesNotBlockOrOverwriteEditsAfterConfigLoads() = runBlocking {
+        for (granted in listOf(true, false)) {
+            val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+            val repository = ConfigRepository(files)
+            val original = ModuleConfig(themeMode = "DARK", targetPackages = listOf("com.example.keep"))
+            repository.update { original }
+            val pendingRoot = CompletableDeferred<RootEnvironment>()
+            val controller = ModuleController(repository, ModuleRepository(files), { pendingRoot.await() }, {}, this)
+
+            controller.load()
+            val whileChecking = controller.state.value
+            controller.toggleTargetPackage("com.example.new", true)
+            val beforeRoot = repository.load()
+            pendingRoot.complete(RootEnvironment(granted))
+            val settled = controller.state.first { it.hasLoaded }
+
+            val expected = original.copy(targetPackages = listOf("com.example.keep", "com.example.new"))
+            assertEquals(ModuleStatus.Checking, whileChecking.status)
+            assertEquals(expected, beforeRoot)
+            assertEquals(expected, settled.config)
+            assertEquals(if (granted) ModuleStatus.Enabled else ModuleStatus.RootRequired, settled.status)
+        }
+    }
+
+    @Test
     fun loadPublishesConfigMetadataRootAndChannel() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val configRepository = ConfigRepository(files)

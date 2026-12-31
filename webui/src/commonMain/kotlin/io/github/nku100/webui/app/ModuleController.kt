@@ -77,13 +77,11 @@ class ModuleController(
                     val metadata = async(start = CoroutineStart.UNDISPATCHED) {
                         loadMetadata { root.await().value?.available == true }
                     }
-                    val (environment, configError) = configMutex.withLock {
-                        val result = loadPart { configRepository.load() }
-                        val environment = root.await()
-                        publishStatus(environment.value ?: RootEnvironment(), result.value)
-                        environment to result.error
+                    val configError = loadConfig {
+                        // On first load the card stays in Checking. Only refreshes can expose a stale grant.
+                        if (_state.value.hasLoaded) root.await().value ?: RootEnvironment() else null
                     }
-                    Triple(environment, configError, metadata.await())
+                    Triple(root.await(), configError, metadata.await())
                 }
                 val errors = buildList {
                     environment.error?.let { add("Failed to inspect root environment: $it") }
@@ -92,6 +90,7 @@ class ModuleController(
                 }
                 _state.update {
                     it.copy(
+                        rootEnvironment = environment.value ?: RootEnvironment(),
                         isLoading = false,
                         isRefreshing = false,
                         hasLoaded = true,
@@ -128,8 +127,10 @@ class ModuleController(
         result.error
     }
 
-    // One status must never combine a new configuration with an earlier root grant.
-    private fun publishStatus(environment: RootEnvironment, loaded: ModuleConfig?) {
+    private suspend fun loadConfig(root: suspend () -> RootEnvironment?): String? = configMutex.withLock {
+        val result = loadPart { configRepository.load() }
+        val loaded = result.value
+        val environment = root()
         _state.update { current ->
             current.copy(
                 rootEnvironment = environment,
@@ -138,6 +139,7 @@ class ModuleController(
                 themeMode = loaded?.let(::resolveThemeMode) ?: current.themeMode,
             )
         }
+        result.error
     }
 
     fun setEnabled(enabled: Boolean) = updateConfig { copy(enabled = enabled) }
