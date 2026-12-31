@@ -1,13 +1,16 @@
-This repository contains components under different licenses. This file does
-not grant a single license over the repository as a whole.
+Different licenses apply to different components of this repository.
 
-GPL-3.0-or-later applies only to NKU100-authored code in `webui/`,
-`webui-app/`, `.github/workflows/`, and `scripts/`, the NKU100-authored
-additions to `module/src/main/cpp/zygisk_module.cpp`, and the explicitly listed
-KernelSU-derived files described in THIRD_PARTY_NOTICES.md. Third-party
-components retain their stated licenses. Files listed as license pending are
-not covered by this license notice, and this repository makes no licensing
-claim or grant for them.
+GPL-3.0-or-later applies only to the following code.
+
+- NKU100's contributions to the WebUI, its Android companion app, GitHub
+  Actions workflows and repository scripts.
+- NKU100's additions to the native Zygisk module entry point.
+- The UI code derived from KernelSU described in THIRD_PARTY_NOTICES.md.
+
+Third-party components retain their respective licenses. In particular,
+the original Zygisk sample code in the module entry point remains under 0BSD.
+This notice makes no licensing claim or grant for the inherited template
+material identified as pending confirmation in THIRD_PARTY_NOTICES.md.
 
 The GPL-3.0-or-later license text is in LICENSES/GPL-3.0-or-later.txt. See
 THIRD_PARTY_NOTICES.md for component scope, attributions, and other license

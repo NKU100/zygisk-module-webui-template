@@ -1,85 +1,73 @@
-# License and attribution notices
+# Open source licenses and third-party notices
 
-This repository is multi-license. The root `LICENSE` is a scope guide, not a
-blanket license for every tracked file. The notices below describe the parts
-whose licensing has been confirmed and identify inherited template material
-that remains pending confirmation.
+The [project license](LICENSE) explains which parts of this project each
+license covers. The module ZIP includes the license texts and notices linked
+below.
 
-## GPL-3.0-or-later
+## Project and KernelSU contributions
 
-NKU100-authored code in `webui/`, `webui-app/`, `.github/workflows/`, and
-`scripts/`, plus NKU100-authored additions to
-`module/src/main/cpp/zygisk_module.cpp`, is licensed under GPL-3.0-or-later, except
-for third-party components identified separately in this file.
+[GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) covers NKU100's contributions
+to the WebUI, its Android companion app, GitHub Actions workflows and
+repository scripts. In the native Zygisk module entry point, it covers only
+NKU100's additions. The original sample code retains its 0BSD license.
 
-The original Zygisk sample content retained in `zygisk_module.cpp` remains under
-its upstream 0BSD notice; this GPL grant covers only NKU100-authored additions
-in that file.
-
-The following files contain code derived from KernelSU's manager/WebUI, which
-is licensed GPL-3.0-or-later outside its `kernel/` directory. The listed
-files retain that license:
-
-- `webui/src/androidMain/kotlin/io/github/nku100/webui/ui/animation/InteractiveHighlight.kt`
-- `webui/src/androidMain/kotlin/io/github/nku100/webui/ui/util/DeferredContent.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/animation/DampedDragAnimation.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/animation/InteractiveHighlight.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/component/FloatingBottomBar.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/component/SearchStatus.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/component/StatusTag.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/component/SuperSearchBar.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/modifier/DragGestureInspector.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/screen/MainPagerState.kt`
-- `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/util/DeferredContent.kt`
-- `webui/src/wasmJsMain/kotlin/io/github/nku100/webui/ui/animation/InteractiveHighlight.kt`
-- `webui/src/wasmJsMain/kotlin/io/github/nku100/webui/ui/util/DeferredContent.kt`
-
-The source reference is [KernelSU commit
-402a5be64521888e631ac6a8194e97ce66d5297f](https://github.com/tiann/KernelSU/tree/402a5be64521888e631ac6a8194e97ce66d5297f).
-The floating bottom bar rendering also tracks [KernelSU v3.3.0
-(commit 932014ab5b2c9b74a3d11e2ec4d17dd10fc9442e)](https://github.com/tiann/KernelSU/tree/932014ab5b2c9b74a3d11e2ec4d17dd10fc9442e).
-The full license text is in `LICENSES/GPL-3.0-or-later.txt`.
+The UI code adapted from the [KernelSU manager and WebUI](https://github.com/tiann/KernelSU/tree/402a5be64521888e631ac6a8194e97ce66d5297f)
+retains [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). These adaptations
+include search and its transitions, status tags, page navigation, deferred
+rendering, drag gestures, damped animations and interactive highlights.
+The floating navigation bar also incorporates changes from
+[KernelSU v3.3.0](https://github.com/tiann/KernelSU/tree/932014ab5b2c9b74a3d11e2ec4d17dd10fc9442e).
+The home and About screens adapt the
+[KernelSU manager](https://github.com/tiann/KernelSU/tree/747fc27a73651f152578496f953ee0efb6787919/manager)
+layout. The animated background uses the Miuix example adapted by KernelSU.
 
 ## Third-party components
 
-| Component | Files or use | License and source |
-|---|---|---|
-| Zygisk module sample/API | Upstream portions of `module/src/main/cpp/zygisk.hpp`, `zygisk_module.cpp`, `Android.mk`, and `Application.mk` | 0BSD; [topjohnwu/zygisk-module-sample](https://github.com/topjohnwu/zygisk-module-sample) states its source code is released under 0BSD. NKU100-authored additions to `zygisk_module.cpp` are GPL-3.0-or-later. |
-| yyjson | `module/src/main/cpp/external/yyjson.c` and `yyjson.h` | MIT; copyright © 2020 YaoYuan <ibireme@gmail.com>. The copyright and permission notice are included in `LICENSES/MIT.txt`. |
-| AndroidLiquidGlass | Adapted code in `webui/src/commonMain/kotlin/io/github/nku100/webui/ui/component/liquid/` | Apache-2.0; [upstream repository](https://github.com/Kyant0/AndroidLiquidGlass). |
-| Noto Sans SC | `webui/src/commonMain/composeResources/font/noto_sans_sc_regular.woff2` | SIL Open Font License 1.1. Embedded font metadata identifies Noto Sans SC and copyright © 2014–2021 Adobe, with “Source” as a Reserved Font Name. See [Noto CJK](https://github.com/notofonts/noto-cjk). |
-| Android NDK libc++ | Static C++ runtime linked into native module binaries | Apache-2.0 WITH LLVM-exception; see the [LLVM libc++ license](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT). The Apache license and LLVM exception text are included below. |
-| Kotlin, Compose Multiplatform, AndroidX, Miuix, AppIconLoader, and KotlinX libraries | Dependencies resolved by the Gradle build | Their upstream projects publish Apache-2.0 notices; versions are pinned in `gradle/libs.versions.toml` and the build files. See [Miuix](https://github.com/compose-miuix-ui/miuix), [AppIconLoader](https://github.com/zhanghai/AppIconLoader), [Kotlin](https://github.com/JetBrains/kotlin), [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform), and [AndroidX](https://github.com/androidx/androidx). Transitive dependencies may carry separate notices. |
+### Native module
 
-License texts shipped with the module ZIP are in `LICENSES/`:
+- [Zygisk sample and API](https://github.com/topjohnwu/zygisk-module-sample)
+  · [0BSD](LICENSES/0BSD.txt). The upstream API, sample entry point and NDK
+  makefiles retain the notice of John “topjohnwu” Wu, © 2022–2023.
+- [yyjson](https://github.com/ibireme/yyjson) · [MIT](LICENSES/MIT.txt).
+  JSON parsing. Copyright © 2020 YaoYuan <ibireme@gmail.com>.
+- [Android NDK libc++](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT)
+  · [Apache-2.0](LICENSES/Apache-2.0.txt) with the
+  [LLVM exception](LICENSES/LLVM-exception.txt). The native module links
+  this C++ runtime statically.
 
-- `0BSD.txt`
-- `Apache-2.0.txt`
-- `GPL-3.0-or-later.txt`
-- `LLVM-exception.txt`
-- `MIT.txt`
-- `NotoSansSC.txt`
-- `OFL-1.1.txt`
+### User interface
+
+- [Multiplatform Markdown Renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
+  · [Apache-2.0](LICENSES/Apache-2.0.txt). Markdown rendering in the offline reader.
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)
+  · [Apache-2.0](LICENSES/Apache-2.0.txt). Adapted glass effects.
+- [Noto Sans SC](https://github.com/notofonts/noto-cjk)
+  · [SIL Open Font License 1.1](LICENSES/OFL-1.1.txt).
+  The [font notice](LICENSES/NotoSansSC.txt) credits Adobe, © 2014–2021,
+  and identifies “Source” as a Reserved Font Name.
+- [Kotlin](https://github.com/JetBrains/kotlin), KotlinX libraries,
+  [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform),
+  [AndroidX](https://github.com/androidx/androidx),
+  [Miuix](https://github.com/compose-miuix-ui/miuix) and
+  [AppIconLoader](https://github.com/zhanghai/AppIconLoader)
+  · [Apache-2.0](LICENSES/Apache-2.0.txt). Transitive dependencies may carry
+  separate notices.
 
 ## License pending confirmation
 
-This repository is a direct fork of the public
+This project inherits material from
 [5ec1cff/zygisk-module-template](https://github.com/5ec1cff/zygisk-module-template).
-At the time of review, its repository root did not contain an explicit
-open-source license. No separate permission to relicense its inherited
-material has been confirmed. The license grants in this repository do not
-cover the following inherited or adapted template material. This notice does
-not assess the scope of rights GitHub's Terms of Service provide for
-GitHub-hosted forks:
+At the time of review, the upstream repository had no explicit open-source
+license at its root. No separate permission to relicense the inherited
+material has been confirmed.
 
-- `module/template/**`
-- `build.gradle.kts`
-- `module/build.gradle.kts`
-- `settings.gradle.kts`
-- `gradle/libs.versions.toml`
-- `module/src/main/AndroidManifest.xml`
-- `module/src/main/cpp/CMakeLists.txt`
+The following inherited or adapted components remain outside the license
+grants in this repository.
 
-This pending status is intentional; the license of another repository by the
-same author does not establish permission for this template. No license is
-granted for these pending files by this notice.
+- Module packaging templates, including installer and lifecycle scripts.
+- Project and native module Gradle builds, project settings and the dependency
+  version catalog.
+- The native module's Android manifest and CMake build definitions.
+
+This notice makes no licensing claim or grant for that material. It does not
+assess any rights that GitHub's Terms of Service may provide for hosted forks.
