@@ -9,7 +9,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,14 +26,17 @@ import io.github.nku100.webui.app.BackSnapshot
 import io.github.nku100.webui.app.canHandleBack
 import io.github.nku100.webui.app.pendingBackDepth
 import io.github.nku100.webui.app.resolveBack
+import io.github.nku100.webui.platform.DeviceInfo
+import io.github.nku100.webui.platform.HostVisibilityEffect
+import io.github.nku100.webui.platform.readDeviceInfo
 import io.github.nku100.webui.platform.PlatformBackDispatcher
 import io.github.nku100.webui.platform.PlatformKind
 import io.github.nku100.webui.platform.navigationBarBottomPadding
 import io.github.nku100.webui.platform.platformKind
-import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.component.GlassMenuHost
 import io.github.nku100.webui.ui.component.LocalOverlayBackState
 import io.github.nku100.webui.ui.component.OverlayBackState
+import io.github.nku100.webui.ui.component.SearchPanelState
 import io.github.nku100.webui.ui.navigation.LocalNavigator
 import io.github.nku100.webui.ui.navigation.Route
 import io.github.nku100.webui.ui.navigation.rememberNavigator
@@ -47,7 +54,7 @@ import io.github.nku100.webui.ui.shell.AppShell
 import io.github.nku100.webui.ui.shell.ShellBackState
 import io.github.nku100.webui.ui.theme.AppTheme
 import io.github.nku100.webui.ui.theme.ThemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun App() {
@@ -61,6 +68,22 @@ fun App(viewModel: AppViewModel) {
     val moduleState by container.moduleController.state.collectAsState()
     val appsState by container.appsController.state.collectAsState()
     val logsState by container.logsController.state.collectAsState()
+
+    var hostVisible by remember { mutableStateOf(true) }
+    HostVisibilityEffect { visible ->
+        if (visible && !hostVisible) container.moduleController.refreshRoot()
+        hostVisible = visible
+    }
+    val deviceInfo by produceState(DeviceInfo(), viewModel) {
+        withFrameNanos { }
+        value = try {
+            readDeviceInfo()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            DeviceInfo()
+        }
+    }
 
     val navigator = rememberNavigator(Route.Main)
     val scope = rememberCoroutineScope()
@@ -153,6 +176,7 @@ fun App(viewModel: AppViewModel) {
                         GlassMenuHost {
                             AppShell(
                                 moduleState = moduleState,
+                                deviceInfo = deviceInfo,
                                 appsState = appsState,
                                 moduleController = container.moduleController,
                                 appsController = container.appsController,

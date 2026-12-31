@@ -5,14 +5,17 @@
     <string name="tab_settings">设置</string>
 
     <!-- HomePage -->
-    <string name="status_working">运行中</string>
-    <string name="status_disabled">已禁用</string>
-    <string name="target_apps">目标应用</string>
+    <string name="status_enabled">已启用</string>
+    <string name="status_disabled">已停用</string>
+    <string name="status_checking">检测中</string>
     <string name="module_id">模块 ID</string>
-    <string name="version">版本</string>
+    <string name="module_version">版本：%1$s</string>
     <string name="config_path">配置路径</string>
     <string name="source_code">源代码</string>
-    <string name="view_on_github">在 GitHub 上查看</string>
+    <string name="project_intro">项目介绍</string>
+    <string name="project_intro_summary">了解模块的功能与使用方法</string>
+    <string name="device_model">设备型号</string>
+    <string name="android_version">Android 版本</string>
 
     <!-- AppsPage -->
     <string name="search_apps">搜索应用…</string>
@@ -49,10 +52,10 @@
     <string name="note_placeholder">为此应用添加备注（可选）</string>
 
     <!-- SettingsPage -->
-    <string name="module_enabled">模块开关</string>
-    <string name="module_enabled_summary">启用或禁用 Zygisk 模块</string>
+    <string name="module_enabled">模块总开关</string>
+    <string name="module_enabled_summary">更改后需重启目标应用</string>
     <string name="theme_settings">主题设置</string>
-    <string name="theme_settings_summary">管理主题、界面效果与导航显示</string>
+    <string name="theme_settings_summary">自定义主题、界面效果与导航栏</string>
     <string name="theme_mode">主题模式</string>
     <string name="theme_mode_summary">选择浅色、深色或跟随系统</string>
     <string name="theme_follow_system">跟随系统</string>
@@ -65,9 +68,7 @@
     <string name="bottom_bar_glass_effect">底栏液态玻璃效果</string>
     <string name="bottom_bar_glass_effect_summary">在悬浮底栏上启用液态玻璃效果</string>
     <string name="about">关于</string>
-    <string name="about_summary">模块信息与版本</string>
-    <string name="update_channel">更新渠道</string>
-    <string name="update_channel_summary">选择模块管理器的更新渠道</string>
+    <string name="update_channel">模块更新渠道</string>
     <string name="update_channel_stable">稳定版</string>
     <string name="update_channel_beta">测试版</string>
 
@@ -100,11 +101,11 @@
     <string name="ok">确定</string>
     <string name="search">搜索</string>
     <string name="clear">清除</string>
-    <string name="root_required">需要 root 授权</string>
-    <string name="root_implementation">Root 实现 · 点击刷新</string>
-    <string name="root_unknown">已获得 root · 未知实现</string>
-    <string name="root_unchecked">尚未检测</string>
-    <string name="root_unavailable">未获得 root 权限 · 点击重试</string>
+    <string name="root_required">需要 Root 授权</string>
+    <string name="config_read_error">配置读取失败</string>
+    <string name="root_unknown">未知</string>
+    <string name="refresh_status">刷新模块状态</string>
+    <string name="retry_status">点击重试</string>
     <string name="root_list_failed">无法通过 root 获取应用列表</string>
     <string name="root_retry_hint">请在 root 管理器中允许授权，然后点击重试。若已授权，请检查 root shell 是否可查询应用。</string>
     <string name="dynamic_colors">动态配色</string>
