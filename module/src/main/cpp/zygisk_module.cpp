@@ -444,7 +444,6 @@ private:
         // Per-package settings
         const char *logLevel = "INFO";
         const char *logTag   = process;
-        bool dumpStack       = false;
 
         yyjson_val *pkgSettings = yyjson_obj_get(root, "packageSettings");
         if (yyjson_is_obj(pkgSettings)) {
@@ -455,8 +454,6 @@ private:
                 if (yyjson_is_str(v)) logLevel = yyjson_get_str(v);
                 v = yyjson_obj_get(thisPkg, "logTag");
                 if (yyjson_is_str(v) && yyjson_get_len(v) > 0) logTag = yyjson_get_str(v);
-                v = yyjson_obj_get(thisPkg, "dumpStackTrace");
-                if (yyjson_is_bool(v)) dumpStack = yyjson_get_bool(v);
             }
         }
 
@@ -465,16 +462,8 @@ private:
                  :                                     ANDROID_LOG_INFO;
 
         char msgBuf[2048];
-        snprintf(msgBuf, sizeof(msgBuf),
-            "[" LOG_TAG "] process=%s logLevel=%s dumpStackTrace=%s",
-            process, logLevel, dumpStack ? "true" : "false");
+        snprintf(msgBuf, sizeof(msgBuf), "[" LOG_TAG "] process=%s logLevel=%s", process, logLevel);
         remoteLog(api, prio, logTag, msgBuf);
-
-        if (dumpStack) {
-            snprintf(msgBuf, sizeof(msgBuf),
-                "[" LOG_TAG "] stack trace requested for %s (implement hook here)", process);
-            remoteLog(api, prio, logTag, msgBuf);
-        }
 
         yyjson_doc_free(doc);
     }

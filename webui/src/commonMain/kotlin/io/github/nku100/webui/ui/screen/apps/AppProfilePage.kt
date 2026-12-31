@@ -217,27 +217,6 @@ fun AppProfilePage(
                             actions.onChangeSettings { copy(logLevel = logLevelOptions[idx]) }
                         },
                     )
-                    SwitchPreference(
-                        title = stringResource(Res.string.dump_stack_trace),
-                        summary = stringResource(Res.string.dump_stack_trace_summary),
-                        checked = settings.dumpStackTrace,
-                        onCheckedChange = { enabled ->
-                            actions.onChangeSettings { copy(dumpStackTrace = enabled) }
-                        },
-                    )
-                }
-            }
-
-            // Log tag
-            item {
-                SmallTitle(text = stringResource(Res.string.section_log_tag))
-            }
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
                     EditableTextPreference(
                         title = stringResource(Res.string.custom_tag),
                         summary = settings.logTag.ifBlank { stringResource(Res.string.custom_tag_hint) },
@@ -246,25 +225,6 @@ fun AppProfilePage(
                         singleLine = true,
                         onSave = { before, value ->
                             actions.onSaveText(settings.copy(logTag = before), settings.copy(logTag = value))
-                        },
-                    )
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    EditableTextPreference(
-                        title = stringResource(Res.string.section_note),
-                        summary = settings.note.ifBlank { stringResource(Res.string.note_placeholder) },
-                        value = settings.note,
-                        dialogSummary = stringResource(Res.string.note_placeholder),
-                        singleLine = false,
-                        onSave = { before, value ->
-                            actions.onSaveText(settings.copy(note = before), settings.copy(note = value))
                         },
                     )
                 }

@@ -69,7 +69,7 @@ class ConfigReadGuardTest {
         files.controller.load()
         files.content = "{invalid"
         files.controller.load()
-        files.controller.savePackageSettings("com.example.app", PackageSettings(), PackageSettings(note = "new"))
+        files.controller.savePackageSettings("com.example.app", PackageSettings(), PackageSettings(logTag = "new"))
         assertEquals("{invalid", files.content)
         assertEquals(original, files.controller.state.value.config)
     }

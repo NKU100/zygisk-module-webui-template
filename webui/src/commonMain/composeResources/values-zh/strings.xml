@@ -39,17 +39,12 @@
     <string name="restart_app">重启应用</string>
     <string name="section_module">模块</string>
     <string name="enable_for_this_app">为此应用启用</string>
-    <string name="enable_for_this_app_summary">在应用启动时进行 Hook 并输出日志</string>
+    <string name="enable_for_this_app_summary">在应用启动时写入一条日志</string>
     <string name="section_log_settings">日志设置</string>
     <string name="log_level">日志级别</string>
-    <string name="log_level_summary">输出的最低严重级别</string>
-    <string name="dump_stack_trace">输出堆栈跟踪</string>
-    <string name="dump_stack_trace_summary">在每条日志中包含调用堆栈</string>
-    <string name="section_log_tag">日志标签</string>
+    <string name="log_level_summary">用于此应用的启动日志</string>
     <string name="custom_tag">自定义标签</string>
-    <string name="custom_tag_hint">留空则使用应用包名</string>
-    <string name="section_note">备注</string>
-    <string name="note_placeholder">为此应用添加备注（可选）</string>
+    <string name="custom_tag_hint">留空则使用进程名</string>
 
     <!-- SettingsPage -->
     <string name="module_enabled">模块总开关</string>
