@@ -22,28 +22,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.nku100.webui.app.ModuleStatus
 import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.icon.symbol.Power
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
-import top.yukonga.miuix.kmp.icon.symbol.Theme
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -82,7 +75,6 @@ fun SettingsPage(
             contentPadding = innerPadding,
             overscrollEffect = null,
         ) {
-            // Module Enabled
             item {
                 Card(
                     modifier = Modifier
@@ -91,22 +83,21 @@ fun SettingsPage(
                 ) {
                     SwitchPreference(
                         title = stringResource(Res.string.module_enabled),
-                        summary = stringResource(Res.string.module_enabled_summary),
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.Power.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.module_enabled),
-                                tint = colorScheme.onBackground
-                            )
-                        },
-                        checked = uiState.enabled,
+                        summary = stringResource(
+                            when (uiState.status) {
+                                ModuleStatus.Checking -> Res.string.status_checking
+                                ModuleStatus.RootRequired -> Res.string.root_required
+                                ModuleStatus.ConfigError -> Res.string.config_read_error
+                                ModuleStatus.Enabled, ModuleStatus.Disabled -> Res.string.module_enabled_summary
+                            }
+                        ),
+                        enabled = uiState.canChangeEnabled,
+                        checked = uiState.status == ModuleStatus.Enabled,
                         onCheckedChange = actions.onEnabledChange
                     )
                 }
             }
 
-            // Theme Settings
             item {
                 Card(
                     modifier = Modifier
@@ -116,20 +107,11 @@ fun SettingsPage(
                     ArrowPreference(
                         title = stringResource(Res.string.theme_settings),
                         summary = stringResource(Res.string.theme_settings_summary),
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.Theme.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.theme_settings),
-                                tint = colorScheme.onBackground
-                            )
-                        },
                         onClick = actions.onOpenThemeSettings,
                     )
                 }
             }
 
-            // Update Channel (only visible when module.prop updateJson matches known pattern)
             item {
                 AnimatedVisibility(visible = uiState.updateChannelVisible) {
                     Card(
@@ -149,15 +131,6 @@ fun SettingsPage(
                             backdrop = blurBackdrop,
                             items = channelItems,
                             title = stringResource(Res.string.update_channel),
-                            summary = stringResource(Res.string.update_channel_summary),
-                            startAction = {
-                                Icon(
-                                    MiuixIcons.Symbol.SystemUpdate.toImageVector(),
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = stringResource(Res.string.update_channel),
-                                    tint = colorScheme.onBackground
-                                )
-                            },
                             selectedIndex = UpdateChannel.entries.indexOf(uiState.updateChannel),
                             onExpandedChange = { expanded.value = it },
                             onSelectedIndexChange = { index ->
@@ -168,7 +141,6 @@ fun SettingsPage(
                 }
             }
 
-            // About
             item {
                 Card(
                     modifier = Modifier
@@ -177,15 +149,6 @@ fun SettingsPage(
                 ) {
                     ArrowPreference(
                         title = stringResource(Res.string.about),
-                        summary = stringResource(Res.string.about_summary),
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.Info.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.about),
-                                tint = colorScheme.onBackground
-                            )
-                        },
                         onClick = actions.onOpenAbout,
                     )
                 }

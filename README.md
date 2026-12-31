@@ -15,6 +15,8 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 - **Miuix UI framework** aligned with [KernelSU manager](https://github.com/tiann/KernelSU)
   - Floating bottom bar, blur backdrops, liquid-glass components, and AGSL/SkSL shader highlights
   - Search anchor, animated search panel, and top-bar transitions ported from KernelSU
+  - Home shows the module status, device information and a link to the project README
+  - Settings groups the module switch, appearance, update channel (when available) and About
 - **Explicit application architecture**
   - `AppContainer` and `AppViewModel` composition root
   - Focused `ModuleController`, `AppsController`, and `LogsController` state owners
@@ -94,7 +96,7 @@ Derived behavior:
 
 - The native and logcat tag keeps ASCII letters and digits from `moduleName`, falling back to `moduleId`.
 - `updateJson` in `module.prop` and `update.json` from `:module:ciRelease` use the GitHub repository of `git remote origin`. When origin is missing or not on GitHub, update checks are omitted.
-- Module name, version, and author shown in the UI are read at runtime from `module.prop`.
+- Home and About read the installed module's name, version and author from `module.prop`. If the name is missing, they use `moduleName` from `module.gradle.kts`. Missing versions and authors are hidden.
 - Configuration remains at `/data/adb/<moduleId>/config.json`. Logs are written to `/data/adb/<moduleId>/logs/YYYY-MM-DD.log` with same-day size rotation, 3-day retention, and a 10 MiB per-file limit.
 
 ### 3. Write native code
@@ -116,7 +118,15 @@ KernelSU WebView obtains package names from `ksu.pm().listPackages("all")` and m
 
 The Android APK queries packages through its root shell and loads labels and icons through the native PackageManager. A failed or empty inventory is reported as a retryable failure instead of a successful empty list.
 
-The Home page verifies UID 0 and identifies the active `su` provider from its version response (Magisk, KernelSU, or APatch). Unrecognized providers stay unknown. This does not detect dormant root installations or prove Zygisk injection.
+Home checks for UID 0 and identifies the active `su` provider from its version response (Magisk, KernelSU or APatch). Unrecognized providers stay unknown. “Enabled” means the module's configuration is enabled. It does not confirm Zygisk injection.
+
+Tap the status card to check root access and reload the configuration and module information. Returning to the foreground runs the same check. If authorization or configuration loading fails, Settings disables the module switch until a check succeeds. The Apps badge counts installed target packages even when the module is disabled.
+
+### About and offline reading
+
+Open **Settings → About** to see the module ID and configuration path. Long-press the version, ID or path to copy it. The animated background follows the blur setting on supported WebViews and Android 15+ devices. Other devices use the theme background.
+
+**Open source licenses and third-party notices** opens a local copy of this project's notices. The build packages `THIRD_PARTY_NOTICES.md`, `LICENSE` and the license texts in `LICENSES/` for offline reading in both clients. Edit the originals in the repository root to update the reader. External websites still require a connection.
 
 ### 5. Build
 

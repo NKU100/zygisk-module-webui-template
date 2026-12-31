@@ -39,7 +39,18 @@ data class ModuleState(
     val hasLoaded: Boolean = false,
     val isRefreshing: Boolean = false,
     val loadError: String? = null,
-)
+) {
+    val status: ModuleStatus
+        get() = when {
+            !hasLoaded -> ModuleStatus.Checking
+            rootEnvironment?.available != true -> ModuleStatus.RootRequired
+            !configReady -> ModuleStatus.ConfigError
+            config.enabled -> ModuleStatus.Enabled
+            else -> ModuleStatus.Disabled
+        }
+}
+
+enum class ModuleStatus { Checking, RootRequired, ConfigError, Enabled, Disabled }
 
 class ModuleController(
     private val configRepository: ConfigRepository,
@@ -57,60 +68,76 @@ class ModuleController(
     private val channelMutex = Mutex()
 
     fun load() {
+        if (!loadMutex.tryLock()) return
         launchNow {
-            loadMutex.withLock {
-                _state.update { it.copy(isLoading = true, configReady = false, loadError = null) }
-                val errors = mutableListOf<String>()
-
-                val (environmentResult, configError, metadataResult) = coroutineScope {
-                    val environment = async(start = CoroutineStart.UNDISPATCHED) {
-                        loadPart { rootEnvironment() }
-                    }
-                    val config = async(start = CoroutineStart.UNDISPATCHED) {
-                        loadConfig()
-                    }
+            try {
+                _state.update { it.copy(isLoading = true, isRefreshing = it.hasLoaded, loadError = null) }
+                val (environment, configError, metadataError) = coroutineScope {
+                    val root = async(start = CoroutineStart.UNDISPATCHED) { loadPart { rootEnvironment() } }
                     val metadata = async(start = CoroutineStart.UNDISPATCHED) {
-                        loadPart { moduleRepository.read() }
+                        loadMetadata { root.await().value?.available == true }
                     }
-                    Triple(environment.await(), config.await(), metadata.await())
+                    val (environment, configError) = configMutex.withLock {
+                        val result = loadPart { configRepository.load() }
+                        val environment = root.await()
+                        publishStatus(environment.value ?: RootEnvironment(), result.value)
+                        environment to result.error
+                    }
+                    Triple(environment, configError, metadata.await())
                 }
-
-                environmentResult.error?.let {
-                    errors += "Failed to inspect root environment: $it"
+                val errors = buildList {
+                    environment.error?.let { add("Failed to inspect root environment: $it") }
+                    configError?.let { add("Failed to load config: $it") }
+                    metadataError?.let { add("Failed to read module metadata: $it") }
                 }
-                configError?.let {
-                    errors += "Failed to load config: $it"
-                }
-                metadataResult.error?.let {
-                    errors += "Failed to read module metadata: $it"
-                }
-
-                _state.update { current ->
-                    val nextMetadata = metadataResult.value ?: current.moduleMetadata
-                    current.copy(
-                        updateChannel = metadataResult.value?.updateChannel ?: current.updateChannel,
-                        updateChannelVisible = metadataResult.value?.updateChannelVisible
-                            ?: current.updateChannelVisible,
-                        rootEnvironment = environmentResult.value ?: RootEnvironment(),
-                        moduleMetadata = nextMetadata,
+                _state.update {
+                    it.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         hasLoaded = true,
                         loadError = errors.takeIf { it.isNotEmpty() }?.joinToString("\n"),
                     )
                 }
-                errors.forEach(toast)
+            } catch (cancelled: CancellationException) {
+                _state.update { it.copy(isLoading = false, isRefreshing = false) }
+                throw cancelled
+            } finally {
+                loadMutex.unlock()
             }
         }
     }
 
-    private suspend fun loadConfig(): String? = configMutex.withLock {
-        val result = loadPart { configRepository.load() }
-        result.value?.let { loaded ->
-            _state.update {
-                it.copy(config = loaded, themeMode = resolveThemeMode(loaded), configReady = true)
-            }
+    // Read and publish the channel under its writer's lock, independently of config edits.
+    private suspend fun loadMetadata(hasRoot: suspend () -> Boolean): String? = channelMutex.withLock {
+        val result = loadPart { moduleRepository.read() }
+        // Only reuse display fields on a transient failure. A stale URL must not enable channel edits.
+        val metadata = result.value ?: if (_state.value.hasLoaded && hasRoot() &&
+            loadPart { moduleRepository.exists() }.value == true
+        ) {
+            _state.value.moduleMetadata.copy(updateJson = "", updateChannel = null)
+        } else {
+            ModuleMetadata()
+        }
+        _state.update {
+            it.copy(
+                moduleMetadata = metadata,
+                updateChannel = metadata.updateChannel ?: UpdateChannel.STABLE,
+                updateChannelVisible = metadata.updateChannelVisible,
+            )
         }
         result.error
+    }
+
+    // One status must never combine a new configuration with an earlier root grant.
+    private fun publishStatus(environment: RootEnvironment, loaded: ModuleConfig?) {
+        _state.update { current ->
+            current.copy(
+                rootEnvironment = environment,
+                config = loaded ?: current.config,
+                configReady = loaded != null,
+                themeMode = loaded?.let(::resolveThemeMode) ?: current.themeMode,
+            )
+        }
     }
 
     fun setEnabled(enabled: Boolean) = updateConfig { copy(enabled = enabled) }
@@ -184,38 +211,7 @@ class ModuleController(
         }
     }
 
-    fun refreshRoot() {
-        val current = _state.value
-        if (!current.configReady) {
-            if (!current.isLoading) load()
-            return
-        }
-        launchNow {
-            _state.update { it.copy(isRefreshing = true, loadError = null) }
-            try {
-                val environment = rootEnvironment()
-                _state.update {
-                    it.copy(
-                        rootEnvironment = environment,
-                        isRefreshing = false,
-                    )
-                }
-            } catch (error: CancellationException) {
-                _state.update { it.copy(isRefreshing = false) }
-                throw error
-            } catch (error: Throwable) {
-                val message = "Failed to inspect root environment: ${error.message ?: "unknown error"}"
-                _state.update {
-                    it.copy(
-                        rootEnvironment = RootEnvironment(),
-                        isRefreshing = false,
-                        loadError = message,
-                    )
-                }
-                toast(message)
-            }
-        }
-    }
+    fun refreshRoot() = load()
 
     fun packageSettings(packageName: String): PackageSettings =
         _state.value.config.packageSettings[packageName] ?: PackageSettings()

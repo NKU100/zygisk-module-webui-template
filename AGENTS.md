@@ -100,6 +100,7 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 - For explicitly saved drafts, use `mergeField` to compare the original, requested, and current values. Extend `PackageSettings.mergeEdits` for new draft fields. A conflict aborts the whole save. Keep the draft until the save succeeds.
 - APK and WebUI publish a staged file under the same `config.json.lock` after comparing the original bytes.
 - `ModuleRepository` reads runtime metadata from `module.prop` and rewrites stable/beta `updateJson` URLs.
+- `ModuleController` checks root, configuration and installed metadata together on launch, foreground return and status-card taps. Merge overlapping refreshes and coordinate reads with the corresponding writers. Home and Settings share `ModuleState.status`. A failed read never authorizes writing defaults.
 - `LogRepository` lists and reads `/data/adb/<moduleId>/logs/YYYY-MM-DD[-N].log` pages, returning at most the last 1000 lines per page; parsing and filtering remain pure common code. Legacy `module.log` files are ignored.
 - `PackageActions` validates package names and builds quoted launch, force-stop, and restart commands.
 - Controllers apply optimistic config/channel updates, roll back on write failure, and report failures through toast.
@@ -108,7 +109,10 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 ### UI Architecture
 
 - **Entry**: `ui/App.kt` creates `AppViewModel`, owns `MainPagerState`, `ShellBackState`, and the hoisted Apps `SearchPanelState`.
-- **Navigation**: JetBrains Navigation 3 with `Route.Main`, `Route.Logs`, `Route.About`, `Route.ThemeSettings`, and `Route.AppProfile(packageName)`.
+- **Navigation**: JetBrains Navigation 3 with `Route.Main`, `Route.Logs`, `Route.About`, `Route.Document(path)`, `Route.ThemeSettings`, and `Route.AppProfile(packageName)`.
+- **Home**: the status card refreshes the module without reloading the app inventory. Both navigation styles use `AppsState.installedTargetCount` for the Apps badge. Device information is independent of module loading.
+- **About**: the blur setting controls the animated background on capable WebViews and Android 15+ devices. Limit only the background to half-size rendering at 30 FPS. Pause when the header is collapsed, the route is covered or the host is hidden.
+- **Documents**: use the bundled resource list for local links. Never pass a Markdown destination to privileged file APIs. Keep data retrieval and link routing separate from Markdown rendering.
 - **Shell**: `ui/shell/AppShell.kt` owns the explicit three-tab Pager layout, bottom bar, and `AppsSearchOverlay` above the main Scaffold.
 - **Tabs**: Home, Apps, and Settings (`BottomTab` enum). Logs is a secondary route opened from the Apps top bar. Navigation state stays in the central back coordinator; overlays use `OverlayBackHandler`.
 - **Search**: `SearchPanelState` owns animation phase and anchor offset; `SearchDomainState` owns query and result status. Query and results stay intact during collapse and clear only when the collapse animation settles. The Apps and Logs top bars use `SearchTriggerButton`, which preserves the WebView IME primer. The Apps search panel lives in the shell; the Logs search panel lives in `LogsRoute`.
@@ -135,7 +139,7 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 
 - Configuration cache is enabled. Resolve `rootProject.extra` values into plain local values during configuration. Supply task inputs through task properties or providers so task actions do not capture a Gradle project or script instance.
 - `settings.gradle.kts` and root `build.gradle.kts` both apply `module.gradle.kts`. Settings reads the module ID for `rootProject.name`; subprojects read metadata from root extras.
-- `webui/build.gradle.kts` generates only compile-time `ModuleInfo` constants. Module name, version, and author come from `module.prop` at runtime.
+- `webui/build.gradle.kts` generates `ModuleInfo` constants. The installed `module.prop` supplies name, version and author. Only the name falls back to `moduleName`. The offline reader packages the root notices and license texts as generated Compose resources.
 
 ### Native Build (C++)
 

@@ -27,6 +27,7 @@ import io.github.nku100.webui.app.AppsController
 import io.github.nku100.webui.app.AppsState
 import io.github.nku100.webui.app.ModuleController
 import io.github.nku100.webui.app.ModuleState
+import io.github.nku100.webui.platform.DeviceInfo
 import io.github.nku100.webui.platform.awaitNextFrame
 import io.github.nku100.webui.platform.isAndroidPlatform
 import io.github.nku100.webui.platform.navigationBarBottomPadding
@@ -41,9 +42,7 @@ import io.github.nku100.webui.ui.screen.MainPagerState
 import io.github.nku100.webui.ui.screen.apps.AppsActions
 import io.github.nku100.webui.ui.screen.apps.AppsPage
 import io.github.nku100.webui.ui.screen.apps.AppsSearchOverlay
-import io.github.nku100.webui.ui.screen.home.HomeActions
 import io.github.nku100.webui.ui.screen.home.HomePage
-import io.github.nku100.webui.ui.screen.home.HomeUiState
 import io.github.nku100.webui.ui.screen.settings.SettingsActions
 import io.github.nku100.webui.ui.screen.settings.SettingsPage
 import io.github.nku100.webui.ui.screen.settings.SettingsUiState
@@ -63,11 +62,13 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AppShell(
     moduleState: ModuleState,
+    deviceInfo: DeviceInfo,
     appsState: AppsState,
     moduleController: ModuleController,
     appsController: AppsController,
@@ -80,8 +81,17 @@ fun AppShell(
     val targetAppCount = remember(moduleState.configReady, appsState.packages, appsState.targetPackages) {
         if (moduleState.configReady) appsState.installedTargetCount else null
     }
+    fun badgeCount(index: Int): Int? {
+        if (!config.enableNavigationBadge) return null
+        return when (BottomTab.entries[index]) {
+            BottomTab.APPS -> targetAppCount
+            else -> null
+        }
+    }
+
     val enableFloatingBottomBar = config.enableFloatingBottomBar
-    val enableFloatingBottomBarBlur = config.enableFloatingBottomBarBlur && enableFloatingBottomBar
+    val enableFloatingBottomBarBlur = enableFloatingBottomBar && config.enableFloatingBottomBarBlur &&
+        isRuntimeShaderSupported()
     val navigator = LocalNavigator.current
 
     val appsScrollBehavior = MiuixScrollBehavior()
@@ -140,10 +150,8 @@ fun AppShell(
                     isBlurEnabled = enableFloatingBottomBarBlur,
                 ) { activateTab ->
                     items.forEachIndexed { index, item ->
-                        val badge = targetAppCountBadge(
-                            count = targetAppCount.takeIf {
-                                config.enableNavigationBadge && index == BottomTab.APPS.ordinal
-                            } ?: 0,
+                        val badge = navigationBadge(
+                            count = badgeCount(index),
                             floating = true,
                         )
                         FloatingBottomBarItem(
@@ -178,10 +186,8 @@ fun AppShell(
                     color = if (config.enableBlur) Color.Transparent else MiuixTheme.colorScheme.surface,
                     content = {
                         items.forEachIndexed { index, item ->
-                            val badge = targetAppCountBadge(
-                                count = targetAppCount.takeIf {
-                                    config.enableNavigationBadge && index == BottomTab.APPS.ordinal
-                                } ?: 0,
+                            val badge = navigationBadge(
+                                count = badgeCount(index),
                                 floating = false,
                             )
                             NavigationBarItem(
@@ -244,22 +250,9 @@ fun AppShell(
                     when (tab) {
                         BottomTab.HOME -> {
                             HomePage(
-                                state = HomeUiState(
-                                    rootEnvironment = moduleState.rootEnvironment,
-                                    moduleEnabled = config.enabled,
-                                    targetPackageCount = targetAppCount,
-                                    moduleName = moduleState.moduleMetadata.name,
-                                    moduleVersion = moduleState.moduleMetadata.version,
-                                ),
-                                actions = HomeActions(
-                                    onRefreshRoot = moduleController::refreshRoot,
-                                    onStatusClick = {
-                                        mainPagerState.animateToPage(BottomTab.SETTINGS.ordinal)
-                                    },
-                                    onTargetAppsClick = {
-                                        mainPagerState.animateToPage(BottomTab.APPS.ordinal)
-                                    },
-                                ),
+                                moduleState = moduleState,
+                                deviceInfo = deviceInfo,
+                                onRefresh = moduleController::refreshRoot,
                                 bottomPadding = bottomPadding,
                                 enableBlur = config.enableBlur,
                             )
@@ -277,8 +270,8 @@ fun AppShell(
                         }
                         BottomTab.SETTINGS -> {
                             SettingsPage(
-                                uiState = SettingsUiState.fromConfig(
-                                    config = config,
+                                uiState = SettingsUiState(
+                                    status = moduleState.status,
                                     updateChannel = moduleState.updateChannel,
                                     updateChannelVisible = moduleState.updateChannelVisible,
                                 ),
@@ -309,15 +302,20 @@ fun AppShell(
 }
 
 @Composable
-private fun targetAppCountBadge(count: Int, floating: Boolean): (@Composable () -> Unit)? {
-    if (count <= 0) return null
+private fun navigationBadge(count: Int?, floating: Boolean): (@Composable () -> Unit)? {
+    val label = navigationBadgeLabel(count) ?: return null
     val colors = MiuixTheme.colorScheme
     val background = if (floating) colors.primaryContainer else colors.primary
     val content = if (floating) colors.onPrimaryContainer else colors.onPrimary
-    val label = if (count > 99) "99+" else count.toString()
     return {
         Badge(containerColor = background, contentColor = content) {
             Text(text = label, fontSize = 9.sp, lineHeight = 11.sp)
         }
     }
+}
+
+internal fun navigationBadgeLabel(count: Int?): String? = when {
+    count == null || count <= 0 -> null
+    count > 99 -> "99+"
+    else -> count.toString()
 }

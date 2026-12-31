@@ -3,6 +3,7 @@ package io.github.nku100.webui.app
 import io.github.nku100.webui.ModuleInfo
 import io.github.nku100.webui.data.ConfigRepository
 import io.github.nku100.webui.data.ModuleConfig
+import io.github.nku100.webui.data.ModuleMetadata
 import io.github.nku100.webui.data.ModuleRepository
 import io.github.nku100.webui.data.PackageSettings
 import io.github.nku100.webui.data.TestConfigFileStore
@@ -13,6 +14,7 @@ import io.github.nku100.webui.ui.theme.ThemeMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -26,11 +28,16 @@ class ModuleControllerTest {
         val files: MutableMap<String, String> = mutableMapOf(),
         var failWrites: Boolean = false,
         val writeGate: CompletableDeferred<Unit>? = null,
+        var readGate: CompletableDeferred<Unit>? = null,
+        var failModuleRead: Boolean = false,
     ) : TestConfigFileStore() {
         override suspend fun exists(path: String): Boolean = path in files
 
-        override suspend fun read(path: String): String =
-            files[path] ?: error("Missing file: $path")
+        override suspend fun read(path: String): String {
+            if (path == ModuleInfo.CONFIG_PATH) readGate?.await()
+            if (path == ModuleInfo.MODULE_PROP_PATH && failModuleRead) error("module.prop unavailable")
+            return files[path] ?: error("Missing file: $path")
+        }
 
         override suspend fun write(path: String, content: String) {
             writeGate?.await()
@@ -80,6 +87,206 @@ class ModuleControllerTest {
         assertTrue(state.updateChannelVisible)
         assertFalse(state.isLoading)
         assertTrue(state.hasLoaded)
+    }
+
+    @Test
+    fun statusUsesRequiredPrecedence() {
+        assertEquals(ModuleStatus.Checking, ModuleState().status)
+        assertEquals(ModuleStatus.RootRequired, ModuleState(hasLoaded = true).status)
+        assertEquals(
+            ModuleStatus.ConfigError,
+            ModuleState(hasLoaded = true, rootEnvironment = RootEnvironment(true), configReady = false).status,
+        )
+        assertEquals(
+            ModuleStatus.Enabled,
+            ModuleState(hasLoaded = true, rootEnvironment = RootEnvironment(true), configReady = true).status,
+        )
+        assertEquals(
+            ModuleStatus.Disabled,
+            ModuleState(
+                config = ModuleConfig(enabled = false), hasLoaded = true,
+                rootEnvironment = RootEnvironment(true), configReady = true,
+            ).status,
+        )
+    }
+
+    @Test
+    fun refreshPreservesDisplayedValuesWhileLoadingAndRecoversConfigError() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val controller = createController(
+            files, ConfigRepository(files), environment = RootEnvironment(true),
+            scope = CoroutineScope(coroutineContext),
+        )
+        controller.load()
+        yield()
+        val original = controller.state.value
+        val gate = CompletableDeferred<Unit>()
+        files.readGate = gate
+        files.files[ModuleInfo.CONFIG_PATH] = "{invalid"
+
+        controller.refreshRoot()
+        assertTrue(controller.state.value.isRefreshing)
+        assertTrue(controller.state.value.configReady)
+        assertEquals(original.config, controller.state.value.config)
+        gate.complete(Unit)
+        controller.state.first { !it.isRefreshing }
+
+        assertFalse(controller.state.value.configReady)
+        assertEquals(ModuleStatus.ConfigError, controller.state.value.status)
+        assertTrue(controller.state.value.loadError?.contains("Failed to load config") == true)
+        files.files[ModuleInfo.CONFIG_PATH] = "{}"
+        files.readGate = null
+        controller.refreshRoot()
+        controller.state.first { it.configReady && !it.isRefreshing }
+        assertTrue(controller.state.value.configReady)
+        assertNull(controller.state.value.loadError)
+    }
+
+    @Test
+    fun aFastConfigReadCannotPairWithThePreviousRootGrant() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(
+            ModuleInfo.MODULE_PROP_PATH to moduleProp,
+            ModuleInfo.CONFIG_PATH to """{"enabled":false}""",
+        ))
+        val result = CompletableDeferred<RootEnvironment>()
+        var firstRead = true
+        val controller = ModuleController(ConfigRepository(files), ModuleRepository(files), {
+            if (firstRead) RootEnvironment(true) else result.await()
+        }, {}, this)
+        controller.load()
+        firstRead = false
+        files.files[ModuleInfo.CONFIG_PATH] = """{"enabled":true}"""
+        controller.refreshRoot()
+        val pending = controller.state.value
+        result.complete(RootEnvironment(false))
+        val refreshed = controller.state.first { !it.isLoading }
+        assertEquals(ModuleStatus.Disabled, pending.status)
+        assertEquals(ModuleStatus.RootRequired, refreshed.status)
+    }
+
+    @Test
+    fun refreshSerializesWithImmediateConfigAndChannelEditsAndCoalescesCalls() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val configRepository = ConfigRepository(files)
+        var envReads = 0
+        val refreshGate = CompletableDeferred<RootEnvironment>()
+        var blockRefresh = false
+        val refreshed = ModuleController(
+            configRepository, ModuleRepository(files), {
+                envReads++
+                if (blockRefresh) refreshGate.await() else RootEnvironment(true, RootImplementation.KERNEL_SU, "v3.3.2")
+            }, {}, CoroutineScope(coroutineContext),
+        )
+        refreshed.load()
+        yield()
+        blockRefresh = true
+        refreshed.refreshRoot()
+        refreshed.refreshRoot()
+        refreshed.setEnabled(false)
+        refreshed.setUpdateChannel(UpdateChannel.BETA)
+        refreshGate.complete(RootEnvironment(true, RootImplementation.KERNEL_SU, "v3.3.2"))
+        refreshed.state.first { it.updateChannel == UpdateChannel.BETA && !it.isRefreshing }
+
+        assertFalse(configRepository.load().enabled)
+        assertEquals(UpdateChannel.BETA, refreshed.state.value.updateChannel)
+        assertEquals(UpdateChannel.BETA, ModuleRepository(files).read().updateChannel)
+        assertFalse(refreshed.state.value.isRefreshing)
+        assertEquals(2, envReads)
+    }
+
+    @Test
+    fun reloadDoesNotPublishTheOldChannelWhenRootFinishesLast() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val gate = CompletableDeferred<Unit>()
+        var waitForRoot = false
+        val controller = ModuleController(ConfigRepository(files), ModuleRepository(files), {
+            if (waitForRoot) gate.await()
+            RootEnvironment(true)
+        }, {}, this)
+        controller.load()
+        waitForRoot = true
+        controller.load()
+        controller.setUpdateChannel(UpdateChannel.BETA)
+        gate.complete(Unit)
+        controller.state.first { !it.isLoading }
+        assertEquals(UpdateChannel.BETA, controller.state.value.updateChannel)
+        assertEquals(UpdateChannel.BETA, controller.state.value.moduleMetadata.updateChannel)
+        assertEquals(UpdateChannel.BETA, ModuleRepository(files).read().updateChannel)
+    }
+
+    @Test
+    fun editDuringConfigRefreshUsesNewFileOrStopsOnFailure() = runBlocking {
+        for (valid in listOf(true, false)) {
+            val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+            val repository = ConfigRepository(files)
+            val content = if (valid) """{"pageScale":0.9}""" else "{broken"
+            val controller = coroutineScope {
+                val client = createController(files, repository, RootEnvironment(true), scope = this)
+                client.load()
+                files.files[ModuleInfo.CONFIG_PATH] = content
+                val gate = CompletableDeferred<Unit>()
+                files.readGate = gate
+                client.refreshRoot()
+                client.setEnabled(false)
+                assertEquals(content, files.files[ModuleInfo.CONFIG_PATH])
+                gate.complete(Unit)
+                client
+            }
+            if (valid) {
+                assertEquals(ModuleConfig(enabled = false, pageScale = 0.9f), repository.load())
+                assertEquals(repository.load(), controller.state.value.config)
+            } else {
+                assertFalse(controller.state.value.configReady)
+                assertEquals(content, files.files[ModuleInfo.CONFIG_PATH])
+            }
+        }
+    }
+
+    @Test
+    fun temporaryMetadataFailureKeepsReadOnlyDetailsUntilRecoveryOrRemoval() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val controller = createController(files, ConfigRepository(files), RootEnvironment(true), scope = this)
+        controller.load()
+        val original = controller.state.value.moduleMetadata
+        assertTrue(original.version.isNotBlank())
+        files.failModuleRead = true
+        controller.refreshRoot()
+        val failed = controller.state.first { !it.isLoading }
+        assertEquals(original.copy(updateChannel = null, updateJson = ""), failed.moduleMetadata)
+        assertFalse(failed.updateChannelVisible)
+        assertTrue(failed.loadError?.contains("module.prop unavailable") == true)
+        assertEquals(ModuleStatus.Enabled, failed.status)
+        controller.setUpdateChannel(UpdateChannel.BETA)
+        assertEquals(moduleProp, files.files[ModuleInfo.MODULE_PROP_PATH])
+
+        files.failModuleRead = false
+        files.files[ModuleInfo.MODULE_PROP_PATH] = moduleProp.replace("v1.0.0", "v2.0.0")
+        controller.refreshRoot()
+        val recovered = controller.state.first { !it.isLoading }
+        assertEquals("v2.0.0", recovered.moduleMetadata.version)
+        assertTrue(recovered.updateChannelVisible)
+        assertNull(recovered.loadError)
+
+        files.files.remove(ModuleInfo.MODULE_PROP_PATH)
+        controller.refreshRoot()
+        val removed = controller.state.first { !it.isLoading }
+        assertEquals(ModuleMetadata(), removed.moduleMetadata)
+        assertFalse(removed.updateChannelVisible)
+    }
+
+    @Test
+    fun failedMetadataRefreshWithoutRootHidesStaleFieldsWithoutDisablingConfig() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val controller = createController(files, ConfigRepository(files), scope = CoroutineScope(coroutineContext))
+        controller.load()
+        assertTrue(controller.state.value.updateChannelVisible)
+        files.failModuleRead = true
+        controller.refreshRoot()
+        yield()
+        assertEquals(ModuleMetadata(), controller.state.value.moduleMetadata)
+        assertFalse(controller.state.value.updateChannelVisible)
+        assertTrue(controller.state.value.loadError?.contains("module.prop unavailable") == true)
+        assertTrue(controller.state.value.configReady)
     }
 
     @Test

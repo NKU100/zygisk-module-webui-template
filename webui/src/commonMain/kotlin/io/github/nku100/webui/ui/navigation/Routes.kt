@@ -18,6 +18,9 @@ sealed interface Route : NavKey {
     data object About : Route
 
     @Serializable
+    data class Document(val path: String) : Route
+
+    @Serializable
     data object ThemeSettings : Route
 
     @Serializable

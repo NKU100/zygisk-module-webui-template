@@ -1,29 +1,18 @@
 package io.github.nku100.webui.ui.screen.settings
 
 import androidx.compose.runtime.Immutable
+import io.github.nku100.webui.app.ModuleStatus
 import io.github.nku100.webui.data.ModuleConfig
 import io.github.nku100.webui.ui.theme.ThemeMode
 import io.github.nku100.webui.ui.theme.normalizePageScale
 
 @Immutable
 data class SettingsUiState(
-    val enabled: Boolean = true,
-    val updateChannel: UpdateChannel = UpdateChannel.STABLE,
-    val updateChannelVisible: Boolean = false,
+    val status: ModuleStatus,
+    val updateChannel: UpdateChannel,
+    val updateChannelVisible: Boolean,
 ) {
-    companion object {
-        fun fromConfig(
-            config: ModuleConfig,
-            updateChannel: UpdateChannel = UpdateChannel.STABLE,
-            updateChannelVisible: Boolean = false,
-        ): SettingsUiState {
-            return SettingsUiState(
-                enabled = config.enabled,
-                updateChannel = updateChannel,
-                updateChannelVisible = updateChannelVisible,
-            )
-        }
-    }
+    val canChangeEnabled: Boolean get() = status == ModuleStatus.Enabled || status == ModuleStatus.Disabled
 }
 
 @Immutable

@@ -18,6 +18,8 @@ class ModuleRepository(
     private val files: FileStore,
     private val modulePropPath: String = ModuleInfo.MODULE_PROP_PATH,
 ) {
+    internal suspend fun exists(): Boolean = files.exists(modulePropPath)
+
     suspend fun read(): ModuleMetadata = parseModuleProp(files.read(modulePropPath))
 
     suspend fun setUpdateChannel(channel: UpdateChannel) {

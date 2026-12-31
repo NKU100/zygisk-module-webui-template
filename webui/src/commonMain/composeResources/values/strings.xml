@@ -5,14 +5,17 @@
     <string name="tab_settings">Settings</string>
 
     <!-- HomePage -->
-    <string name="status_working">Working</string>
+    <string name="status_enabled">Enabled</string>
     <string name="status_disabled">Disabled</string>
-    <string name="target_apps">Target Apps</string>
+    <string name="status_checking">Checking…</string>
     <string name="module_id">Module ID</string>
-    <string name="version">Version</string>
+    <string name="module_version">Version: %1$s</string>
     <string name="config_path">Config Path</string>
     <string name="source_code">Source Code</string>
-    <string name="view_on_github">View on GitHub</string>
+    <string name="project_intro">Project overview</string>
+    <string name="project_intro_summary">Explore module features and usage</string>
+    <string name="device_model">Device model</string>
+    <string name="android_version">Android version</string>
 
     <!-- AppsPage -->
     <string name="search_apps">Search apps…</string>
@@ -49,10 +52,10 @@
     <string name="note_placeholder">Optional note about this app</string>
 
     <!-- SettingsPage -->
-    <string name="module_enabled">Module Enabled</string>
-    <string name="module_enabled_summary">Enable or disable the Zygisk module</string>
+    <string name="module_enabled">Enable module</string>
+    <string name="module_enabled_summary">Restart target apps to apply changes</string>
     <string name="theme_settings">Theme Settings</string>
-    <string name="theme_settings_summary">Theme, effects and navigation options</string>
+    <string name="theme_settings_summary">Customize the theme, effects and navigation bar</string>
     <string name="theme_mode">Theme Mode</string>
     <string name="theme_mode_summary">Choose light, dark, or follow system</string>
     <string name="theme_follow_system">Follow System</string>
@@ -65,16 +68,16 @@
     <string name="bottom_bar_glass_effect">Bottom Bar Glass Effect</string>
     <string name="bottom_bar_glass_effect_summary">Enable glass blur on floating bottom bar</string>
     <string name="about">About</string>
-    <string name="about_summary">Module info and version</string>
-    <string name="update_channel">Update Channel</string>
-    <string name="update_channel_summary">Choose the update channel for module manager</string>
+    <string name="update_channel">Module update channel</string>
     <string name="update_channel_stable">Stable</string>
     <string name="update_channel_beta">Beta</string>
 
     <!-- AboutPage -->
     <string name="author">Author</string>
-    <string name="license">License</string>
-    <string name="license_value">Multiple; see LICENSE and notices</string>
+    <string name="open_source_notices">Open source licenses and third-party notices</string>
+    <string name="copy_value">Copy</string>
+    <string name="copied_value">Copied</string>
+    <string name="copy_failed">Could not copy to clipboard</string>
 
     <!-- LogsPage -->
     <string name="logs_title">Logs</string>
@@ -99,11 +102,11 @@
     <string name="ok">OK</string>
     <string name="search">Search</string>
     <string name="clear">Clear</string>
-    <string name="root_required">Root required</string>
-    <string name="root_implementation">Root implementation · Tap to refresh</string>
-    <string name="root_unknown">Root granted · Unknown implementation</string>
-    <string name="root_unchecked">Not checked</string>
-    <string name="root_unavailable">Root unavailable or denied · Tap to retry</string>
+    <string name="root_required">Root access required</string>
+    <string name="config_read_error">Could not read configuration</string>
+    <string name="root_unknown">Unknown</string>
+    <string name="refresh_status">Refresh module status</string>
+    <string name="retry_status">Tap to retry</string>
     <string name="root_list_failed">Unable to load applications through root</string>
     <string name="root_retry_hint">Allow root access in your root manager, then tap to retry. If already allowed, check the root shell can query packages.</string>
     <string name="dynamic_colors">Dynamic Colors</string>
