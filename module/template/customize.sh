@@ -23,6 +23,10 @@ else
   abort    "*********************************************************"
 fi
 
+if ! [ "${API:-0}" -ge @MIN_API@ ] 2>/dev/null; then
+  abort "! Android API @MIN_API@ or newer required"
+fi
+
 VERSION=$(grep_prop version "${TMPDIR}/module.prop")
 ui_print "- Installing $SONAME $VERSION"
 

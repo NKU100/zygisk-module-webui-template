@@ -160,4 +160,4 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 
 ## Version Pinning
 
-See `gradle/libs.versions.toml` for plugin and library versions, `gradle/wrapper/gradle-wrapper.properties` for Gradle, and root `build.gradle.kts` for Android SDK, build tools, and NDK. `webui-app` uses a manifest override for Miuix Blur's API 33 requirement while retaining the template's minSdk 26.
+See `gradle/libs.versions.toml` for plugin and library versions, `gradle/wrapper/gradle-wrapper.properties` for Gradle, and root `build.gradle.kts` for Android SDK, build tools, and NDK. The module installer and APK require Android 12 (API 31) or newer. `webui-app` uses a manifest override for Miuix Blur's API 33 requirement.

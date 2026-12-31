@@ -38,7 +38,9 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 
 ## Support Boundaries
 
+- The module ZIP and configuration APK require **Android 12 (API 31) or newer**.
 - KernelSU WebView requires **KernelSU v3.3.2 or newer**, including `ksu.pm()` v1 and `ksu.io()` v1.
+- The embedded UI requires a WebView with [WasmGC and WebAssembly exception handling](https://kotlinlang.org/docs/wasm-faq.html#which-browsers-support-kotlin-wasm). Update Android System WebView if the page opens blank on an older device.
 - The Android APK does not use `window.ksu`; it uses native PackageManager APIs and a root shell.
 - Browser preview, mock data, the development-server workflow, standalone host wrappers, and legacy KernelSU WebUI APIs are not supported.
 

@@ -28,7 +28,7 @@ val moduleRepo by extra(
         }.getOrElse("")
 )
 
-val androidMinSdkVersion by extra(26)
+val androidMinSdkVersion by extra(31)
 val androidTargetSdkVersion by extra(36)
 val androidCompileSdkVersion by extra(37)
 val androidCompileSdkMinorApiLevel by extra(2)
