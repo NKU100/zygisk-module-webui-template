@@ -218,6 +218,7 @@ fun AppProfilePage(
                         },
                     )
                     EditableTextPreference(
+                        backdrop = blurBackdrop,
                         title = stringResource(Res.string.custom_tag),
                         summary = settings.logTag.ifBlank { stringResource(Res.string.custom_tag_hint) },
                         value = settings.logTag,
