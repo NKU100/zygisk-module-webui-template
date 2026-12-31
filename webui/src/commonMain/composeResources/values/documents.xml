@@ -1,0 +1,12 @@
+<resources>
+    <string name="document_license_title">Project license</string>
+    <string name="document_license_text_title">License text</string>
+    <string name="document_loading">Loading document…</string>
+    <string name="document_load_failed">Unable to load this offline document.</string>
+    <string name="document_details">Details</string>
+    <string name="document_alert_note">Note</string>
+    <string name="document_alert_tip">Tip</string>
+    <string name="document_alert_important">Important</string>
+    <string name="document_alert_warning">Warning</string>
+    <string name="document_alert_caution">Caution</string>
+</resources>

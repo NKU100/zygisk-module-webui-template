@@ -20,6 +20,7 @@ compose.resources {
 // `by rootProject.extra` delegates capture rootProject, which cannot be
 // serialized/deserialized by the Configuration Cache.
 val moduleId = rootProject.extra["moduleId"] as String
+val moduleName = rootProject.extra["moduleName"] as String
 val moduleLogTag = rootProject.extra["moduleLogTag"] as String
 val moduleRepo = rootProject.extra["moduleRepo"] as String
 val androidCompileSdkVersion = rootProject.extra["androidCompileSdkVersion"] as Int
@@ -79,6 +80,7 @@ kotlin {
             implementation(libs.miuix.glass)
             implementation(libs.miuix.blur)
             implementation(libs.navigationevent.compose)
+            implementation(libs.markdown.renderer)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -91,12 +93,51 @@ kotlin {
     }
 }
 
-// Generate ModuleInfo.kt — only compile-time constants that cannot be read at runtime.
-// Name, version, and author are read from module.prop at runtime.
+val offlineDocumentFiles = rootProject.fileTree(rootProject.projectDir) {
+    include("THIRD_PARTY_NOTICES.md", "LICENSE", "LICENSES/**/*.txt")
+}
+val offlineDocumentPaths = offlineDocumentFiles.files.map { it.relativeTo(rootDir).invariantSeparatorsPath }.sorted()
+val offlineDocumentDirectory = layout.buildDirectory.dir("generated/composeResources/commonMain")
+val generateOfflineDocuments = tasks.register<Sync>("generateOfflineDocuments") {
+    // customDirectory replaces the default source directory, so stage both in the same tree.
+    from(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    from(offlineDocumentFiles) { into("files") }
+    into(offlineDocumentDirectory)
+}
+compose.resources {
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = generateOfflineDocuments.map { offlineDocumentDirectory.get() },
+    )
+}
+val generateOfflineDocumentIndex = tasks.register("generateOfflineDocumentIndex") {
+    inputs.property("documentPaths", offlineDocumentPaths)
+    val outputDirectory = layout.buildDirectory.dir("generated/offlineDocumentIndex/commonMain/kotlin")
+    outputs.dir(outputDirectory)
+    doLast {
+        val paths = inputs.properties["documentPaths"] as List<*>
+        val literals = paths.joinToString(",\n") { path ->
+            val escaped = path.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
+            "    \"$escaped\""
+        }
+        val target = outputDirectory.get().file("io/github/nku100/webui/ui/document/GeneratedDocumentPaths.kt").asFile
+        target.parentFile.mkdirs()
+        target.writeText(
+            "package io.github.nku100.webui.ui.document\n\n" +
+                "internal val offlineDocumentPaths = setOf(\n$literals\n)\n",
+        )
+    }
+}
+kotlin.sourceSets.commonMain {
+    kotlin.srcDir(generateOfflineDocumentIndex)
+}
+
+// The installed name takes precedence. Keep a display name for the APK without root.
 val generateModuleInfo = tasks.register("generateModuleInfo") {
     val outputDir = layout.buildDirectory.dir("generated/moduleInfo/commonMain/kotlin")
     val pkg = "io.github.nku100.webui"
     inputs.property("moduleId", moduleId)
+    inputs.property("moduleName", moduleName)
     inputs.property("moduleLogTag", moduleLogTag)
     inputs.property("moduleRepo", moduleRepo)
     outputs.dir(outputDir)
@@ -104,8 +145,9 @@ val generateModuleInfo = tasks.register("generateModuleInfo") {
         val props = inputs.properties
         fun literal(value: String) = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
         val id = props["moduleId"] as String
+        val name = literal(props["moduleName"] as String)
         val logTag = literal(props["moduleLogTag"] as String)
-        val repo = props["moduleRepo"] as String
+        val repo = literal(props["moduleRepo"] as String)
 
         val dir = outputDir.get().asFile.resolve(pkg.replace('.', '/'))
         dir.mkdirs()
@@ -116,6 +158,7 @@ val generateModuleInfo = tasks.register("generateModuleInfo") {
             |/** Auto-generated from module.gradle.kts — do not edit. */
             |object ModuleInfo {
             |    const val MODULE_ID = "$id"
+            |    const val MODULE_NAME = "$name"
             |    const val MODULE_REPO = "$repo"
             |    const val LOG_TAG = "$logTag"
             |    const val CONFIG_PATH = "/data/adb/$id/config.json"

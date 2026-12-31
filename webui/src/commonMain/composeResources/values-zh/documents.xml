@@ -1,0 +1,12 @@
+<resources>
+    <string name="document_license_title">项目许可</string>
+    <string name="document_license_text_title">许可原文</string>
+    <string name="document_loading">正在加载文档…</string>
+    <string name="document_load_failed">无法加载此离线文档。</string>
+    <string name="document_details">详细内容</string>
+    <string name="document_alert_note">注意</string>
+    <string name="document_alert_tip">提示</string>
+    <string name="document_alert_important">重要</string>
+    <string name="document_alert_warning">警告</string>
+    <string name="document_alert_caution">小心</string>
+</resources>

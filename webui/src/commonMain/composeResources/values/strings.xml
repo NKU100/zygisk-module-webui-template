@@ -73,6 +73,7 @@
 
     <!-- AboutPage -->
     <string name="author">Author</string>
+    <string name="open_source_notices">Open source licenses and third-party notices</string>
     <string name="license">License</string>
     <string name="license_value">Multiple; see LICENSE and notices</string>
 

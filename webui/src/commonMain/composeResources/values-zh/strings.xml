@@ -73,6 +73,7 @@
 
     <!-- AboutPage -->
     <string name="author">作者</string>
+    <string name="open_source_notices">开源许可与第三方声明</string>
     <string name="license">许可证</string>
     <string name="license_value">多项许可；详见 LICENSE 与第三方声明</string>
 
