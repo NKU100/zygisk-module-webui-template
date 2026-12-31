@@ -82,6 +82,7 @@ import io.github.nku100.webui.ui.component.SearchTriggerButton
 import io.github.nku100.webui.ui.component.StatusTag
 import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.component.rememberSearchBarTopPadding
+import io.github.nku100.webui.ui.util.dialogInsetsPadding
 import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
@@ -534,6 +535,7 @@ internal fun LogDetailDialog(
     GlassDialog(
         backdrop = backdrop,
         show = line != null,
+        modifier = Modifier.dialogInsetsPadding(),
         title = displayLine.displayTitle(),
         onDismissRequest = onDismiss,
         content = {

@@ -1,10 +1,10 @@
 package io.github.nku100.webui.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,15 +18,19 @@ import io.github.nku100.webui.generated.resources.Res
 import io.github.nku100.webui.generated.resources.cancel
 import io.github.nku100.webui.generated.resources.config_conflicting_value
 import io.github.nku100.webui.generated.resources.save
+import io.github.nku100.webui.ui.util.dialogInsetsPadding
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 @Composable
 fun EditableTextPreference(
+    backdrop: LayerBackdrop?,
     title: String,
     summary: String,
     value: String,
@@ -60,35 +64,41 @@ fun EditableTextPreference(
         },
     )
 
-    OverlayDialog(
+    OverlayBackHandler(enabled = showDialog) { dismissInput() }
+    GlassDialog(
         show = showDialog,
+        backdrop = backdrop,
+        modifier = Modifier.dialogInsetsPadding(),
         title = title,
         summary = if (failed && original != value) {
             stringResource(Res.string.config_conflicting_value, value)
         } else dialogSummary,
         onDismissRequest = { dismissInput() },
-        content = {
-            OverlayBackHandler(enabled = showDialog) { dismissInput() }
+    ) {
+        Column {
             EditableInputField(
                 value = draft,
                 onValueChange = { draft = it },
                 singleLine = singleLine,
                 enabled = showDialog && !saving,
-                modifier = Modifier.padding(bottom = 16.dp),
+                modifier = Modifier.padding(bottom = 12.dp),
             )
-            Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    text = stringResource(Res.string.cancel),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                GlassDialogButton(
                     enabled = !saving,
                     onClick = { dismissInput() },
                     modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(Res.string.save),
+                ) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                GlassDialogButton(
+                    role = GlassDialogButtonRole.Primary,
                     enabled = !saving,
                     onClick = {
-                        if (!saving) {
+                        if (showDialog && !saving) {
                             val before = if (failed) value else original
                             draft = readEditableInputValue(draft)
                             hideEditableInput()
@@ -104,9 +114,10 @@ fun EditableTextPreference(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+                ) {
+                    Text(stringResource(Res.string.save))
+                }
             }
-        },
-    )
+        }
+    }
 }

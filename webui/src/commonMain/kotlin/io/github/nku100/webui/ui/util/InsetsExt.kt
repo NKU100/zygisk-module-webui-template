@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nku100.webui.platform.isAndroidPlatform
+import io.github.nku100.webui.platform.navigationBarBottomPadding
 import io.github.nku100.webui.platform.statusBarTopPadding
 
 /**
@@ -38,3 +39,8 @@ fun Modifier.topBarInsetsPadding(): Modifier {
     val statusBarPadding = wasmStatusBarPadding()
     return this.padding(top = statusBarPadding)
 }
+
+// Miuix handles navigation bars on Android. WebView only exposes the inset through KernelSU.
+@Composable
+internal fun Modifier.dialogInsetsPadding(): Modifier =
+    if (isAndroidPlatform) this else padding(bottom = navigationBarBottomPadding())
