@@ -1,11 +1,13 @@
 package io.github.nku100.webui.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,9 +23,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -33,8 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -48,16 +47,34 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nku100.webui.generated.resources.Res
+import io.github.nku100.webui.generated.resources.back
+import io.github.nku100.webui.generated.resources.blur_effects
+import io.github.nku100.webui.generated.resources.blur_effects_summary
+import io.github.nku100.webui.generated.resources.bottom_bar_default
+import io.github.nku100.webui.generated.resources.dynamic_colors
+import io.github.nku100.webui.generated.resources.floating_bottom_bar
+import io.github.nku100.webui.generated.resources.navigation_badge
+import io.github.nku100.webui.generated.resources.navigation_badge_summary
+import io.github.nku100.webui.generated.resources.page_scale
+import io.github.nku100.webui.generated.resources.page_scale_summary
+import io.github.nku100.webui.generated.resources.theme_dark
+import io.github.nku100.webui.generated.resources.theme_follow_system
+import io.github.nku100.webui.generated.resources.theme_group_interface
+import io.github.nku100.webui.generated.resources.theme_group_navigation
+import io.github.nku100.webui.generated.resources.theme_light
+import io.github.nku100.webui.generated.resources.theme_settings
+import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
 import io.github.nku100.webui.ui.theme.ThemeMode
-import io.github.nku100.webui.ui.theme.isSystemDarkTheme
 import io.github.nku100.webui.ui.theme.rememberHostThemeSeedColor
 import io.github.nku100.webui.ui.theme.resolveColorSchemeMode
-import io.github.nku100.webui.ui.component.TrackOverlayBackDepth
+import io.github.nku100.webui.ui.theme.usesDarkColors
 import io.github.nku100.webui.ui.util.glassListScroll
 import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import io.github.nku100.webui.ui.util.rememberGlassTopAppBarBandBrush
 import io.github.nku100.webui.ui.util.topBarDefaultWindowInsetsPadding
 import io.github.nku100.webui.ui.util.topBarInsetsPadding
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -65,48 +82,32 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 import top.yukonga.miuix.kmp.theme.ThemeController
-import io.github.nku100.webui.generated.resources.Res
-import io.github.nku100.webui.generated.resources.back
-import io.github.nku100.webui.generated.resources.bottom_bar_glass_effect
-import io.github.nku100.webui.generated.resources.bottom_bar_glass_effect_summary
-import io.github.nku100.webui.generated.resources.dynamic_colors
-import io.github.nku100.webui.generated.resources.dynamic_colors_summary
-import io.github.nku100.webui.generated.resources.floating_bottom_bar
-import io.github.nku100.webui.generated.resources.floating_bottom_bar_summary
-import io.github.nku100.webui.generated.resources.blur_effects
-import io.github.nku100.webui.generated.resources.blur_effects_summary
-import io.github.nku100.webui.generated.resources.navigation_badge
-import io.github.nku100.webui.generated.resources.navigation_badge_summary
-import io.github.nku100.webui.generated.resources.page_scale
-import io.github.nku100.webui.generated.resources.page_scale_summary
-import io.github.nku100.webui.generated.resources.theme_dark
-import io.github.nku100.webui.generated.resources.theme_follow_system
-import io.github.nku100.webui.generated.resources.theme_light
-import io.github.nku100.webui.generated.resources.theme_mode
-import io.github.nku100.webui.generated.resources.theme_mode_summary
-import io.github.nku100.webui.generated.resources.theme_settings
-import kotlin.math.roundToInt
 
 @Composable
 fun ThemeSettingsPage(
     uiState: ThemeSettingsUiState,
     actions: ThemeSettingsActions,
     bottomPadding: Dp,
-    enableBlur: Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val blurBackdrop = rememberDefaultBlurBackdrop(enableBlur)
+    val blurBackdrop = rememberDefaultBlurBackdrop(uiState.enableBlur)
+    val selectedDark = uiState.themeMode.usesDarkColors()
+    var showScaleDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -115,7 +116,7 @@ fun ThemeSettingsPage(
                 contentModifier = Modifier.topBarInsetsPadding(),
                 backdrop = blurBackdrop,
                 bandBrush = rememberGlassTopAppBarBandBrush(blurBackdrop),
-                progressiveBlur = enableBlur,
+                progressiveBlur = uiState.enableBlur,
                 scrollBehavior = scrollBehavior,
                 defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
                 navigationIcon = {
@@ -141,12 +142,6 @@ fun ThemeSettingsPage(
             overscrollEffect = null,
         ) {
             item {
-                val followSystemDark = isSystemDarkTheme()
-                val selectedDark = when (uiState.themeMode) {
-                    ThemeMode.FOLLOW_SYSTEM -> followSystemDark
-                    ThemeMode.DARK -> true
-                    ThemeMode.LIGHT -> false
-                }
                 val seedColor = if (uiState.enableMonet) rememberHostThemeSeedColor() else null
                 val lightColors = rememberThemePreviewColors(
                     dark = false,
@@ -184,62 +179,58 @@ fun ThemeSettingsPage(
             item {
                 Card(
                     modifier = Modifier
-                        .padding(top = 12.dp)
+                        .padding(vertical = 12.dp)
                         .fillMaxWidth(),
                 ) {
-                    val themeModeItems = ThemeMode.entries.map { mode ->
-                        when (mode) {
-                            ThemeMode.FOLLOW_SYSTEM -> stringResource(Res.string.theme_follow_system)
-                            ThemeMode.LIGHT -> stringResource(Res.string.theme_light)
-                            ThemeMode.DARK -> stringResource(Res.string.theme_dark)
-                        }
-                    }
-                    val expanded = remember { mutableStateOf(false) }
-                    TrackOverlayBackDepth(expanded.value)
-                    GlassDropdownPreference(
-                        backdrop = blurBackdrop,
-                        title = stringResource(Res.string.theme_mode),
-                        summary = stringResource(Res.string.theme_mode_summary),
-                        items = themeModeItems,
-                        selectedIndex = ThemeMode.entries.indexOf(uiState.themeMode),
-                        onExpandedChange = { expanded.value = it },
-                        onSelectedIndexChange = { actions.onThemeModeChange(ThemeMode.entries[it]) },
+                    SwitchPreference(
+                        title = stringResource(Res.string.theme_follow_system),
+                        checked = uiState.themeMode == ThemeMode.FOLLOW_SYSTEM,
+                        onCheckedChange = { follow ->
+                            val mode = when {
+                                follow -> ThemeMode.FOLLOW_SYSTEM
+                                selectedDark -> ThemeMode.DARK
+                                else -> ThemeMode.LIGHT
+                            }
+                            actions.onThemeModeChange(mode)
+                        },
                     )
                     SwitchPreference(
                         title = stringResource(Res.string.dynamic_colors),
-                        summary = stringResource(Res.string.dynamic_colors_summary),
                         checked = uiState.enableMonet,
                         onCheckedChange = actions.onEnableMonetChange,
                     )
                 }
             }
-
             item {
-                Card(
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .fillMaxWidth(),
-                ) {
-                    SwitchPreference(
-                        title = stringResource(Res.string.blur_effects),
-                        summary = stringResource(Res.string.blur_effects_summary),
-                        checked = uiState.enableBlur,
-                        onCheckedChange = actions.onEnableBlurChange,
-                    )
-                    SwitchPreference(
-                        title = stringResource(Res.string.floating_bottom_bar),
-                        summary = stringResource(Res.string.floating_bottom_bar_summary),
-                        checked = uiState.enableFloatingBottomBar,
-                        onCheckedChange = actions.onEnableFloatingBottomBarChange,
-                    )
-                    AnimatedVisibility(visible = uiState.enableFloatingBottomBar) {
+                ThemeSettingsGroup(stringResource(Res.string.theme_group_interface)) {
+                    if (isRuntimeShaderSupported()) {
                         SwitchPreference(
-                            title = stringResource(Res.string.bottom_bar_glass_effect),
-                            summary = stringResource(Res.string.bottom_bar_glass_effect_summary),
-                            checked = uiState.enableFloatingBottomBarBlur,
-                            onCheckedChange = actions.onEnableFloatingBottomBarBlurChange,
+                            title = stringResource(Res.string.blur_effects),
+                            summary = stringResource(Res.string.blur_effects_summary),
+                            checked = uiState.enableBlur,
+                            onCheckedChange = actions.onEnableBlurChange,
                         )
                     }
+                    PageScalePreference(
+                        scale = uiState.pageScale,
+                        onScaleChange = actions.onPageScaleChange,
+                        dialogOpen = showScaleDialog,
+                        onClick = { showScaleDialog = true },
+                    )
+                }
+            }
+            item {
+                ThemeSettingsGroup(stringResource(Res.string.theme_group_navigation)) {
+                    var expanded by remember { mutableStateOf(false) }
+                    TrackOverlayBackDepth(expanded)
+                    GlassDropdownPreference(
+                        backdrop = blurBackdrop,
+                        title = stringResource(Res.string.floating_bottom_bar),
+                        items = listOf(stringResource(Res.string.bottom_bar_default), "iOS"),
+                        selectedIndex = if (uiState.enableFloatingBottomBar) 1 else 0,
+                        onExpandedChange = { expanded = it },
+                        onSelectedIndexChange = { actions.onEnableFloatingBottomBarChange(it == 1) },
+                    )
                     SwitchPreference(
                         title = stringResource(Res.string.navigation_badge),
                         summary = stringResource(Res.string.navigation_badge_summary),
@@ -248,75 +239,76 @@ fun ThemeSettingsPage(
                     )
                 }
             }
-
-            item {
-                var sliderValue by remember(uiState.pageScale) {
-                    mutableFloatStateOf(uiState.pageScale.coerceIn(0.8f, 1.1f))
-                }
-                Card(
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(Res.string.page_scale),
-                                    color = colorScheme.onBackground,
-                                )
-                                Text(
-                                    text = stringResource(Res.string.page_scale_summary),
-                                    color = colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                            Text(
-                                text = "${(sliderValue * 100).roundToInt()}%",
-                                color = colorScheme.onSurfaceVariantActions,
-                            )
-                        }
-                        Slider(
-                            modifier = Modifier.pointerInput(Unit) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val up = waitForUpOrCancellation()
-                                    if (up != null &&
-                                        (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
-                                    ) {
-                                        val selectedScale = pageScaleForTap(
-                                            positionX = up.position.x,
-                                            width = size.width,
-                                            height = size.height,
-                                        )
-                                        sliderValue = selectedScale
-                                        actions.onPageScaleChange(selectedScale)
-                                    }
-                                }
-                            },
-                            value = sliderValue,
-                            onValueChange = { sliderValue = it },
-                            onValueChangeFinished = { actions.onPageScaleChange(sliderValue) },
-                            valueRange = 0.8f..1.1f,
-                            showKeyPoints = true,
-                            keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
-                            magnetThreshold = 0.01f,
-                            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-                        )
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(bottomPadding)) }
+            item { Spacer(Modifier.height(bottomPadding + 12.dp)) }
         }
+        PageScaleDialog(
+            show = showScaleDialog,
+            scale = uiState.pageScale,
+            backdrop = blurBackdrop,
+            onDismiss = { showScaleDialog = false },
+            onScaleChange = actions.onPageScaleChange,
+        )
     }
+}
+
+@Composable
+private fun ThemeSettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        SmallTitle(text = title, insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), content = content)
+    }
+}
+
+@Composable
+private fun PageScalePreference(
+    scale: Float,
+    onScaleChange: (Float) -> Unit,
+    dialogOpen: Boolean,
+    onClick: () -> Unit,
+) {
+    var sliderValue by remember(scale) { mutableFloatStateOf(scale) }
+    ArrowPreference(
+        title = stringResource(Res.string.page_scale),
+        summary = stringResource(Res.string.page_scale_summary),
+        endActions = {
+            Text(
+                text = "${(sliderValue * 100).roundToInt()}%",
+                color = colorScheme.onSurfaceVariantActions,
+                fontSize = textStyles.body2.fontSize,
+            )
+        },
+        onClick = onClick,
+        holdDownState = dialogOpen,
+        bottomAction = {
+            Slider(
+                modifier = Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val up = waitForUpOrCancellation()
+                        if (up != null &&
+                            (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                        ) {
+                            val selectedScale = pageScaleForTap(
+                                positionX = up.position.x,
+                                width = size.width,
+                                height = size.height,
+                            )
+                            sliderValue = selectedScale
+                            onScaleChange(selectedScale)
+                        }
+                    }
+                },
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                onValueChangeFinished = { onScaleChange(sliderValue) },
+                valueRange = 0.8f..1.1f,
+                showKeyPoints = true,
+                keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
+                magnetThreshold = 0.01f,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+            )
+        },
+    )
 }
 
 internal fun pageScaleForTap(positionX: Float, width: Int, height: Int): Float {

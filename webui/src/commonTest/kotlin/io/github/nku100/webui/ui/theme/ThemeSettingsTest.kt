@@ -37,6 +37,27 @@ class ThemeSettingsTest {
     }
 
     @Test
+    fun missingBottomBarStyleUsesDefaultGlassBar() {
+        val json = Json { ignoreUnknownKeys = true }
+        assertFalse(json.decodeFromString<ModuleConfig>("{}").enableFloatingBottomBar)
+        val old = json.decodeFromString<ModuleConfig>("""{"enableFloatingBottomBarBlur":false}""")
+        assertFalse(old.enableFloatingBottomBar)
+    }
+
+    @Test
+    fun explicitBottomBarStyleSurvivesRetiringTheSeparateGlassSwitch() {
+        val json = Json { ignoreUnknownKeys = true }
+        for (ios in listOf(false, true)) {
+            val old = """{"enableFloatingBottomBar":$ios,"enableFloatingBottomBarBlur":false}"""
+            val config = json.decodeFromString<ModuleConfig>(old)
+            assertEquals(ios, config.enableFloatingBottomBar)
+            val saved = json.encodeToString(ModuleConfig.serializer(), config)
+            assertFalse(saved.contains("enableFloatingBottomBarBlur"))
+            assertEquals(ios, json.decodeFromString<ModuleConfig>(saved).enableFloatingBottomBar)
+        }
+    }
+
+    @Test
     fun hostColorCssAcceptsOnlyOpaqueHexColors() {
         assertEquals(Color(0xFF6750A4), parseThemeColorCssValue(" #6750A4 "))
         assertNull(parseThemeColorCssValue("rgb(103, 80, 164)"))

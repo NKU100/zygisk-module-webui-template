@@ -49,19 +49,17 @@
     <!-- SettingsPage -->
     <string name="module_enabled">Enable module</string>
     <string name="module_enabled_summary">Restart target apps to apply changes</string>
-    <string name="theme_settings">Theme Settings</string>
-    <string name="theme_settings_summary">Customize the theme, effects and navigation bar</string>
-    <string name="theme_mode">Theme Mode</string>
-    <string name="theme_mode_summary">Choose light, dark, or follow system</string>
-    <string name="theme_follow_system">Follow System</string>
+    <string name="theme_settings">Theme</string>
+    <string name="theme_settings_summary">Choose the app theme mode.</string>
+    <string name="theme_follow_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="blur_effects">Blur Effects</string>
-    <string name="blur_effects_summary">Enable background blur effects</string>
-    <string name="floating_bottom_bar">Floating Bottom Bar</string>
-    <string name="floating_bottom_bar_summary">Use floating navigation bar style</string>
-    <string name="bottom_bar_glass_effect">Bottom Bar Glass Effect</string>
-    <string name="bottom_bar_glass_effect_summary">Enable glass blur on floating bottom bar</string>
+    <string name="theme_group_interface">Interface</string>
+    <string name="blur_effects">Blur</string>
+    <string name="blur_effects_summary">Enable blur for the top and bottom bars.</string>
+    <string name="theme_group_navigation">Navigation</string>
+    <string name="floating_bottom_bar">Floating bottom bar</string>
+    <string name="bottom_bar_default">Default</string>
     <string name="about">About</string>
     <string name="update_channel">Module update channel</string>
     <string name="update_channel_stable">Stable</string>
@@ -104,12 +102,11 @@
     <string name="retry_status">Tap to retry</string>
     <string name="root_list_failed">Unable to load applications through root</string>
     <string name="root_retry_hint">Allow root access in your root manager, then tap to retry. If already allowed, check the root shell can query packages.</string>
-    <string name="dynamic_colors">Dynamic Colors</string>
-    <string name="dynamic_colors_summary">Use system colors; turn off for the default Miuix palette</string>
-    <string name="page_scale">Page scale</string>
-    <string name="page_scale_summary">Adjust text and layout size</string>
+    <string name="dynamic_colors">Enable Monet</string>
+    <string name="page_scale">Page Scale</string>
+    <string name="page_scale_summary">Adjust the global display scale.</string>
     <string name="navigation_badge">Navigation badge</string>
-    <string name="navigation_badge_summary">Show selected target app count on the Apps tab</string>
+    <string name="navigation_badge_summary">Show the number of enabled apps on the navigation bar</string>
 
     <!-- Host support -->
     <string name="unsupported_host_title">Incompatible manager</string>

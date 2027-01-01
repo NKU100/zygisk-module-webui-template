@@ -127,6 +127,12 @@ Home checks for UID 0 and identifies the active `su` provider from its version r
 
 Tap the status card to check root access and reload the configuration and module information. Returning to the foreground runs the same check. If authorization or configuration loading fails, Settings disables the module switch until a check succeeds. The Apps badge counts installed target packages even when the module is disabled.
 
+### Theme
+
+In **Settings → Theme**, tap a preview to use light or dark mode, or turn on **Follow system**. Drag the **Page Scale** slider or tap its row to enter a percentage from 80% to 110%.
+
+**Floating bottom bar** offers two styles. **Default** follows the blur setting. **iOS** keeps its glass effect on supported devices. Both styles use a solid background when shaders are unavailable.
+
 ### About and offline reading
 
 Open **Settings → About** to see the module ID and configuration path. Long-press the version, ID or path to copy it. The animated background follows the blur setting on supported WebViews and Android 15+ devices. Other devices use the theme background.
