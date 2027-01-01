@@ -1,6 +1,7 @@
 package io.github.nku100.webui.ui.component
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.HtmlElementView
 import io.github.nku100.webui.ui.theme.LocalPageScale
@@ -305,6 +307,23 @@ private class SearchImeFocusSurface {
     }
 }
 
+// Compose reports physical pixels. CSS pixels exclude the app's page scale.
+@Composable
+private fun cssPixelDensity(): Float = LocalDensity.current.density / LocalPageScale.current
+
+@Composable
+private fun SearchTouchSurface(
+    factory: () -> HTMLDivElement,
+    modifier: Modifier,
+    update: (HTMLDivElement) -> Unit,
+) {
+    // The parent already sized the button. HtmlElementView uses LocalDensity to position its DOM node.
+    val density = Density(cssPixelDensity(), LocalDensity.current.fontScale)
+    CompositionLocalProvider(LocalDensity provides density) {
+        HtmlElementView(factory = factory, modifier = modifier, update = update)
+    }
+}
+
 @Composable
 internal actual fun SearchImeFocusPrimer(
     active: Boolean,
@@ -323,7 +342,7 @@ internal actual fun SearchImeFocusPrimer(
         onDispose { surface.detach() }
     }
 
-    HtmlElementView(
+    SearchTouchSurface(
         factory = {
             (document.createElement("div") as HTMLDivElement).apply {
                 setAttribute("aria-hidden", "true")
@@ -354,7 +373,7 @@ internal actual fun SearchClearFocusGuard(
     val currentActive by rememberUpdatedState(active)
     val currentOnClear by rememberUpdatedState(onClear)
 
-    HtmlElementView(
+    SearchTouchSurface(
         factory = {
             (document.createElement("div") as HTMLDivElement).apply {
                 setAttribute("role", "button")
@@ -445,8 +464,7 @@ internal actual fun Modifier.editableInputOverlay(
     singleLine: Boolean,
     numeric: Boolean,
 ): Modifier {
-    // Compose reports physical pixels. CSS pixels exclude the app's page scale.
-    val density = LocalDensity.current.density / LocalPageScale.current
+    val density = cssPixelDensity()
     val colors = MiuixTheme.colorScheme
 
     return onGloballyPositioned { coordinates ->
