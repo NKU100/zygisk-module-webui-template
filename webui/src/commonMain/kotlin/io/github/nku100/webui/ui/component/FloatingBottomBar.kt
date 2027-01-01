@@ -2,14 +2,11 @@
 
 package io.github.nku100.webui.ui.component
 
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +17,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,15 +40,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -129,6 +139,22 @@ private fun rememberGravityRotatedHighlight(
     }
 }
 
+internal fun tabIndexAt(
+    positionX: Float,
+    totalWidthPx: Float,
+    tabWidthPx: Float,
+    tabsCount: Int,
+    horizontalPaddingPx: Float,
+    isLtr: Boolean,
+    fallbackIndex: Int = 0,
+): Int {
+    if (tabWidthPx <= 0f || tabsCount <= 0) return fallbackIndex
+    val logicalX = if (isLtr) positionX else totalWidthPx - positionX
+    return ((logicalX - horizontalPaddingPx) / tabWidthPx)
+        .toInt()
+        .coerceIn(0, tabsCount - 1)
+}
+
 @Composable
 fun RowScope.FloatingBottomBarItem(
     selected: Boolean,
@@ -139,13 +165,25 @@ fun RowScope.FloatingBottomBarItem(
     val scale = LocalFloatingBottomBarTabScale.current
     Column(
         modifier
-            .semantics { this.selected = selected }
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                role = Role.Tab
+                onClick {
+                    onClick()
+                    true
+                }
+            }
+            .onKeyEvent { event ->
+                val activationKey = event.key == Key.Enter ||
+                    event.key == Key.NumPadEnter || event.key == Key.Spacebar
+                if (activationKey) {
+                    if (event.type == KeyEventType.KeyUp) onClick()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable()
             .fillMaxHeight()
             .weight(1f)
             .graphicsLayer {
@@ -200,11 +238,15 @@ fun FloatingBottomBar(
     var currentIndex by remember { mutableIntStateOf(selectedIndex) }
     val onSelectedUpdated by rememberUpdatedState(onSelected)
 
-    class DampedDragAnimationHolder {
-        var instance: DampedDragAnimation? = null
-    }
-
-    val holder = remember { DampedDragAnimationHolder() }
+    fun indexAt(positionX: Float): Int = tabIndexAt(
+        positionX = positionX,
+        totalWidthPx = totalWidthPx,
+        tabWidthPx = tabWidthPx,
+        tabsCount = tabsCount,
+        horizontalPaddingPx = with(density) { 4.dp.toPx() },
+        isLtr = isLtr,
+        fallbackIndex = currentIndex,
+    )
 
     val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr) {
         DampedDragAnimation(
@@ -214,40 +256,29 @@ fun FloatingBottomBar(
             visibilityThreshold = 0.001f,
             initialScale = 1f,
             pressedScale = 78f / 56f,
-            canDrag = { offset ->
-                val anim = holder.instance ?: return@DampedDragAnimation true
-                if (tabWidthPx == 0f) return@DampedDragAnimation false
-
-                val currentValue = anim.value
-                val indicatorX = currentValue * tabWidthPx
-                val padding = with(density) { 4.dp.toPx() }
-                val globalTouchX = if (isLtr) {
-                    padding + indicatorX + offset.x
-                } else {
-                    totalWidthPx - padding - tabWidthPx - indicatorX + offset.x
-                }
-                globalTouchX in 0f..totalWidthPx
+            canDrag = { offset -> offset.x in 0f..totalWidthPx },
+            onDragStarted = { position ->
+                updateValue(indexAt(position.x).toFloat())
             },
-            onDragStarted = {},
             onDragStopped = {
                 val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
                 if (currentIndex != targetIndex) {
                     currentIndex = targetIndex
                     onSelectedUpdated(targetIndex)
                 }
-                animateToValue(targetIndex.toFloat())
+                updateValue(targetIndex.toFloat())
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
             onDragCancelled = {
-                animateToValue(currentIndex.toFloat())
+                updateValue(currentIndex.toFloat())
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
             onDrag = { _, dragAmount ->
-                if (tabWidthPx > 0) {
+                if (tabWidthPx > 0f && dragAmount.x != 0f) {
                     updateValue(
                         (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
                             .coerceIn(0f, (tabsCount - 1).toFloat())
@@ -257,7 +288,7 @@ fun FloatingBottomBar(
                     }
                 }
             }
-        ).also { holder.instance = it }
+        )
     }
 
     LaunchedEffect(selectedIndex) {
@@ -276,7 +307,7 @@ fun FloatingBottomBar(
         dampedDragAnimation.animateToValue(index.toFloat())
     }
 
-    val interactiveHighlight = remember(animationScope, tabWidthPx, isBlurEnabled) {
+    val interactiveHighlight = remember(animationScope, tabWidthPx, dampedDragAnimation, isBlurEnabled) {
         if (!isBlurEnabled) return@remember null
         InteractiveHighlight(
             animationScope = animationScope,
@@ -306,6 +337,7 @@ fun FloatingBottomBar(
                     val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
                     tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
                 }
+                .selectableGroup()
                 .graphicsLayer { translationX = panelOffset }
                 .dropShadow(
                     shape = pillShape,
@@ -314,11 +346,6 @@ fun FloatingBottomBar(
                         color = Color.Black,
                         alpha = if (isInDark) 0.2f else 0.1f,
                     ),
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
                 )
                 .then(
                     if (isBlurEnabled) {
@@ -347,7 +374,8 @@ fun FloatingBottomBar(
                         Modifier.background(containerColor, pillShape)
                     }
                 )
-                .then(interactiveHighlight?.modifier ?: Modifier)
+                .then(interactiveHighlight?.let { it.modifier.then(it.gestureModifier) } ?: Modifier)
+                .then(dampedDragAnimation.modifier)
                 .height(64.dp)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -367,6 +395,7 @@ fun FloatingBottomBar(
                 Row(
                     Modifier
                         .clearAndSetSemantics {}
+                        .focusProperties { canFocus = false }
                         .alpha(0f)
                         .layerBackdrop(tabsBackdrop)
                         .graphicsLayer { translationX = panelOffset }
@@ -403,8 +432,6 @@ fun FloatingBottomBar(
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                         }
-                        .then(interactiveHighlight.gestureModifier)
-                        .then(dampedDragAnimation.modifier)
                         .drawBackdrop(
                             backdrop = combinedBackdrop,
                             shape = { pillShape },
@@ -454,12 +481,30 @@ fun FloatingBottomBar(
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                         }
-                        .then(dampedDragAnimation.modifier)
                         .clip(pillShape)
                         .background(accentColor.copy(alpha = 0.15f), pillShape)
                         .height(56.dp)
-                        .width(tabWidthDp)
-                )
+                        .width(tabWidthDp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    // Without a shader, clip a stationary accent-colored copy to the moving pill.
+                    CompositionLocalProvider(LocalContentColor provides accentColor) {
+                        Row(
+                            modifier = Modifier
+                                .clearAndSetSemantics {}
+                                .focusProperties { canFocus = false }
+                                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                .requiredWidth(tabWidthDp * tabsCount)
+                                .height(56.dp)
+                                .graphicsLayer {
+                                    val offset = dampedDragAnimation.value * tabWidthPx
+                                    translationX = if (isLtr) -offset else offset
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = { content(::activateTab) },
+                        )
+                    }
+                }
             }
         }
     }
