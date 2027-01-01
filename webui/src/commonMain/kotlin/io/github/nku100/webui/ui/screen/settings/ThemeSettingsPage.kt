@@ -28,10 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.CallToAction
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -75,10 +71,6 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.FitToScreen
-import top.yukonga.miuix.kmp.icon.symbol.Pin
-import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
-import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.Colors
@@ -209,14 +201,6 @@ fun ThemeSettingsPage(
                         title = stringResource(Res.string.theme_mode),
                         summary = stringResource(Res.string.theme_mode_summary),
                         items = themeModeItems,
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.Theme.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.theme_mode),
-                                tint = colorScheme.onBackground,
-                            )
-                        },
                         selectedIndex = ThemeMode.entries.indexOf(uiState.themeMode),
                         onExpandedChange = { expanded.value = it },
                         onSelectedIndexChange = { actions.onThemeModeChange(ThemeMode.entries[it]) },
@@ -224,14 +208,6 @@ fun ThemeSettingsPage(
                     SwitchPreference(
                         title = stringResource(Res.string.dynamic_colors),
                         summary = stringResource(Res.string.dynamic_colors_summary),
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.SystemPersonalization.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.dynamic_colors),
-                                tint = colorScheme.onBackground,
-                            )
-                        },
                         checked = uiState.enableMonet,
                         onCheckedChange = actions.onEnableMonetChange,
                     )
@@ -247,28 +223,12 @@ fun ThemeSettingsPage(
                     SwitchPreference(
                         title = stringResource(Res.string.blur_effects),
                         summary = stringResource(Res.string.blur_effects_summary),
-                        startAction = {
-                            Icon(
-                                Icons.Rounded.BlurOn,
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.blur_effects),
-                                tint = colorScheme.onBackground,
-                            )
-                        },
                         checked = uiState.enableBlur,
                         onCheckedChange = actions.onEnableBlurChange,
                     )
                     SwitchPreference(
                         title = stringResource(Res.string.floating_bottom_bar),
                         summary = stringResource(Res.string.floating_bottom_bar_summary),
-                        startAction = {
-                            Icon(
-                                Icons.Rounded.CallToAction,
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.floating_bottom_bar),
-                                tint = colorScheme.onBackground,
-                            )
-                        },
                         checked = uiState.enableFloatingBottomBar,
                         onCheckedChange = actions.onEnableFloatingBottomBarChange,
                     )
@@ -276,14 +236,6 @@ fun ThemeSettingsPage(
                         SwitchPreference(
                             title = stringResource(Res.string.bottom_bar_glass_effect),
                             summary = stringResource(Res.string.bottom_bar_glass_effect_summary),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.WaterDrop,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = stringResource(Res.string.bottom_bar_glass_effect),
-                                    tint = colorScheme.onBackground,
-                                )
-                            },
                             checked = uiState.enableFloatingBottomBarBlur,
                             onCheckedChange = actions.onEnableFloatingBottomBarBlurChange,
                         )
@@ -291,14 +243,6 @@ fun ThemeSettingsPage(
                     SwitchPreference(
                         title = stringResource(Res.string.navigation_badge),
                         summary = stringResource(Res.string.navigation_badge_summary),
-                        startAction = {
-                            Icon(
-                                MiuixIcons.Symbol.Pin.toImageVector(),
-                                modifier = Modifier.padding(end = 6.dp),
-                                contentDescription = stringResource(Res.string.navigation_badge),
-                                tint = colorScheme.onBackground,
-                            )
-                        },
                         checked = uiState.enableNavigationBadge,
                         onCheckedChange = actions.onNavigationBadgeChange,
                     )
@@ -314,71 +258,59 @@ fun ThemeSettingsPage(
                         .padding(top = 12.dp)
                         .fillMaxWidth(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            MiuixIcons.Symbol.FitToScreen.toImageVector(),
-                            modifier = Modifier.padding(end = 12.dp),
-                            contentDescription = stringResource(Res.string.page_scale),
-                            tint = colorScheme.onBackground,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(Res.string.page_scale),
-                                        color = colorScheme.onBackground,
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.page_scale_summary),
-                                        color = colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${(sliderValue * 100).roundToInt()}%",
-                                    color = colorScheme.onSurfaceVariantActions,
+                                    text = stringResource(Res.string.page_scale),
+                                    color = colorScheme.onBackground,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.page_scale_summary),
+                                    color = colorScheme.onSurfaceVariantSummary,
                                 )
                             }
-                            Slider(
-                                modifier = Modifier.pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        val up = waitForUpOrCancellation()
-                                        if (up != null &&
-                                            (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
-                                        ) {
-                                            val selectedScale = pageScaleForTap(
-                                                positionX = up.position.x,
-                                                width = size.width,
-                                                height = size.height,
-                                            )
-                                            sliderValue = selectedScale
-                                            actions.onPageScaleChange(selectedScale)
-                                        }
-                                    }
-                                },
-                                value = sliderValue,
-                                onValueChange = { sliderValue = it },
-                                onValueChangeFinished = { actions.onPageScaleChange(sliderValue) },
-                                valueRange = 0.8f..1.1f,
-                                showKeyPoints = true,
-                                keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
-                                magnetThreshold = 0.01f,
-                                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                            Text(
+                                text = "${(sliderValue * 100).roundToInt()}%",
+                                color = colorScheme.onSurfaceVariantActions,
                             )
                         }
+                        Slider(
+                            modifier = Modifier.pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val up = waitForUpOrCancellation()
+                                    if (up != null &&
+                                        (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                                    ) {
+                                        val selectedScale = pageScaleForTap(
+                                            positionX = up.position.x,
+                                            width = size.width,
+                                            height = size.height,
+                                        )
+                                        sliderValue = selectedScale
+                                        actions.onPageScaleChange(selectedScale)
+                                    }
+                                }
+                            },
+                            value = sliderValue,
+                            onValueChange = { sliderValue = it },
+                            onValueChangeFinished = { actions.onPageScaleChange(sliderValue) },
+                            valueRange = 0.8f..1.1f,
+                            showKeyPoints = true,
+                            keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
+                            magnetThreshold = 0.01f,
+                            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                        )
                     }
                 }
             }
