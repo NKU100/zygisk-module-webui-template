@@ -71,25 +71,26 @@ is_preserved_path() {
 
 resolve_preserved_conflicts() {
   local path
-  local found_conflict=false
+  local conflicted_paths
   local unresolved=false
 
   [[ "$preserved_paths" != $'\n' ]] || return 1
 
+  # git diff can refresh the index after printing paths. Wait for it to release the lock.
+  conflicted_paths=$(git diff --name-only --diff-filter=U) || return 1
+  [[ -n "$conflicted_paths" ]] || return 1
   while IFS= read -r path; do
     [[ -n "$path" ]] || continue
-    found_conflict=true
     if is_preserved_path "$path"; then
-      git checkout --ours -- ":(literal)$path"
-      git add -- ":(literal)$path"
+      git checkout --ours -- ":(literal)$path" || return 1
+      git add -- ":(literal)$path" || return 1
       echo "template-sync: preserved downstream version of $path"
     else
       unresolved=true
       echo "template-sync: unresolved conflict in $path" >&2
     fi
-  done < <(git diff --name-only --diff-filter=U)
+  done <<< "$conflicted_paths"
 
-  [[ "$found_conflict" == true ]] || return 1
   [[ "$unresolved" == false ]] || return 1
   git commit --no-edit
 }
