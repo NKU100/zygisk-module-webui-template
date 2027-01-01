@@ -231,14 +231,11 @@ fun App(viewModel: AppViewModel) {
                                 onEnableBlurChange = container.moduleController::setEnableBlur,
                                 onEnableFloatingBottomBarChange =
                                     container.moduleController::setEnableFloatingBottomBar,
-                                onEnableFloatingBottomBarBlurChange =
-                                    container.moduleController::setEnableFloatingBottomBarBlur,
                                 onNavigationBadgeChange =
                                     container.moduleController::setNavigationBadgeEnabled,
                                 onPageScaleChange = container.moduleController::setPageScale,
                             ),
                             bottomPadding = navigationBarBottomPadding(),
-                            enableBlur = config.enableBlur,
                         )
                     }
                     entry<Route.AppProfile> { key ->

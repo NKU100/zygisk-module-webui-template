@@ -26,10 +26,8 @@ data class ModuleConfig(
     val enableNavigationBadge: Boolean = true,
     /** Enable blur effects */
     val enableBlur: Boolean = true,
-    /** Enable floating bottom bar */
-    val enableFloatingBottomBar: Boolean = true,
-    /** Enable glass effect on floating bottom bar */
-    val enableFloatingBottomBarBlur: Boolean = true,
+    /** Select the iOS-style bar instead of the default glass navigation bar. */
+    val enableFloatingBottomBar: Boolean = false,
 )
 
 fun ModuleConfig.withNormalizedTargetPackages(): ModuleConfig {

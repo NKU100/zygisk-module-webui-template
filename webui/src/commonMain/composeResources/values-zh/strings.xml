@@ -50,18 +50,16 @@
     <string name="module_enabled">模块总开关</string>
     <string name="module_enabled_summary">更改后需重启目标应用</string>
     <string name="theme_settings">主题设置</string>
-    <string name="theme_settings_summary">自定义主题、界面效果与导航栏</string>
-    <string name="theme_mode">主题模式</string>
-    <string name="theme_mode_summary">选择浅色、深色或跟随系统</string>
+    <string name="theme_settings_summary">自定义更多主题选项</string>
     <string name="theme_follow_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
-    <string name="blur_effects">模糊效果</string>
-    <string name="blur_effects_summary">启用背景模糊效果</string>
+    <string name="theme_group_interface">界面</string>
+    <string name="blur_effects">模糊</string>
+    <string name="blur_effects_summary">启用顶栏和底栏的模糊效果</string>
+    <string name="theme_group_navigation">导航</string>
     <string name="floating_bottom_bar">悬浮底栏</string>
-    <string name="floating_bottom_bar_summary">使用悬浮导航栏样式</string>
-    <string name="bottom_bar_glass_effect">底栏液态玻璃效果</string>
-    <string name="bottom_bar_glass_effect_summary">在悬浮底栏上启用液态玻璃效果</string>
+    <string name="bottom_bar_default">默认</string>
     <string name="about">关于</string>
     <string name="update_channel">模块更新渠道</string>
     <string name="update_channel_stable">稳定版</string>
@@ -104,12 +102,11 @@
     <string name="retry_status">点击重试</string>
     <string name="root_list_failed">无法通过 root 获取应用列表</string>
     <string name="root_retry_hint">请在 root 管理器中允许授权，然后点击重试。若已授权，请检查 root shell 是否可查询应用。</string>
-    <string name="dynamic_colors">动态配色</string>
-    <string name="dynamic_colors_summary">使用系统配色；关闭后使用 Miuix 默认配色</string>
-    <string name="page_scale">页面缩放</string>
-    <string name="page_scale_summary">调整界面文字和布局大小</string>
-    <string name="navigation_badge">导航角标</string>
-    <string name="navigation_badge_summary">在应用页显示已启用的目标应用数量</string>
+    <string name="dynamic_colors">启用 Monet 颜色</string>
+    <string name="page_scale">界面缩放</string>
+    <string name="page_scale_summary">调整全局显示比例</string>
+    <string name="navigation_badge">导航栏角标</string>
+    <string name="navigation_badge_summary">在导航栏显示已启用的应用数量</string>
 
     <!-- Host support -->
     <string name="unsupported_host_title">当前管理器不兼容</string>

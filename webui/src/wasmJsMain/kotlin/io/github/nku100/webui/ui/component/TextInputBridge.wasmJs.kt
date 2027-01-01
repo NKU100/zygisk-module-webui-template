@@ -1,7 +1,5 @@
 package io.github.nku100.webui.ui.component
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +13,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.HtmlElementView
+import io.github.nku100.webui.ui.theme.LocalPageScale
 import kotlin.js.JsString
 import kotlinx.browser.document
 import kotlinx.browser.window
@@ -23,7 +22,6 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @JsFun("() => /Android.*;\\s*wv\\)/i.test(navigator.userAgent)")
@@ -50,7 +48,7 @@ private external fun documentHasFocusJs(): Boolean
 private external fun moveCompositionSelectionJs(): Boolean
 
 @JsFun(
-    """(left, top, width, height, value, surface, text, primary, multiline) => {
+    """(left, top, width, height, value, surface, text, primary, multiline, numeric) => {
         const id = 'miuix-text-input-bridge';
         let field = document.getElementById(id);
         if (!field) {
@@ -65,15 +63,23 @@ private external fun moveCompositionSelectionJs(): Boolean
             });
         }
         if (!multiline) field.type = 'text';
+        if (numeric) {
+            field.inputMode = 'numeric';
+            let previous = value;
+            field.addEventListener('input', () => {
+                if (/[^0-9]/.test(field.value)) field.value = previous;
+                previous = field.value;
+            });
+        }
         field.value = value;
         field.dataset.primary = primary;
         if (multiline) { field.rows = 4; field.wrap = 'soft'; }
         Object.assign(field.style, {
             position: 'fixed', left: left + 'px', top: top + 'px',
             width: width + 'px', height: height + 'px', boxSizing: 'border-box',
-            margin: '0', padding: '12px 16px', border: '2px solid transparent',
+            margin: '0', padding: numeric ? '0 48px 0 14px' : '12px 16px', border: '2px solid transparent',
             borderRadius: '16px', outline: 'none', resize: 'none',
-            background: surface, color: text, caretColor: primary,
+            background: numeric ? 'transparent' : surface, color: text, caretColor: primary,
             fontFamily: 'Roboto, sans-serif', fontSize: '16px', lineHeight: '1.4',
             zIndex: '2147483647', WebkitTapHighlightColor: 'transparent'
         });
@@ -89,6 +95,7 @@ private external fun showMiuixTextInput(
     text: String,
     primary: String,
     multiline: Boolean,
+    numeric: Boolean,
 )
 
 @JsFun("() => document.getElementById('miuix-text-input-bridge')?.value ?? ''")
@@ -160,6 +167,7 @@ internal object WebViewTextInputBridge {
         text: String,
         primary: String,
         multiline: Boolean,
+        numeric: Boolean,
     ) {
         if (!editableInputVisible) {
             showMiuixTextInput(
@@ -172,6 +180,7 @@ internal object WebViewTextInputBridge {
                 text = text,
                 primary = primary,
                 multiline = multiline,
+                numeric = numeric,
             )
             editableInputVisible = true
         } else {
@@ -430,50 +439,40 @@ internal actual fun SearchClearFocusGuard(
 }
 
 @Composable
-internal actual fun EditableInputField(
+internal actual fun Modifier.editableInputOverlay(
     value: String,
-    onValueChange: (String) -> Unit,
-    singleLine: Boolean,
     enabled: Boolean,
-    modifier: Modifier,
-) {
-    val density = LocalDensity.current.density
+    singleLine: Boolean,
+    numeric: Boolean,
+): Modifier {
+    // Compose reports physical pixels. CSS pixels exclude the app's page scale.
+    val density = LocalDensity.current.density / LocalPageScale.current
     val colors = MiuixTheme.colorScheme
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        TextField(
+    return onGloballyPositioned { coordinates ->
+        if (!enabled) return@onGloballyPositioned
+
+        val position = coordinates.positionInRoot()
+        val viewportPosition = WebViewTextInputBridge.positionInViewport(
+            (position.x / density).toDouble(),
+            (position.y / density).toDouble(),
+        )
+        val left = viewportPosition[0]
+        val top = viewportPosition[1]
+        val width = (coordinates.size.width / density).toDouble()
+        val height = (coordinates.size.height / density).toDouble()
+
+        WebViewTextInputBridge.showOrUpdateEditableInput(
+            left = left,
+            top = top,
+            width = width,
+            height = height,
             value = value,
-            onValueChange = onValueChange,
-            maxLines = if (singleLine) 1 else 4,
-            readOnly = true,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { coordinates ->
-                    if (!enabled) return@onGloballyPositioned
-
-                    val position = coordinates.positionInRoot()
-                    val viewportPosition = WebViewTextInputBridge.positionInViewport(
-                        (position.x / density).toDouble(),
-                        (position.y / density).toDouble(),
-                    )
-                    val left = viewportPosition[0]
-                    val top = viewportPosition[1]
-                    val width = (coordinates.size.width / density).toDouble()
-                    val height = (coordinates.size.height / density).toDouble()
-
-                    WebViewTextInputBridge.showOrUpdateEditableInput(
-                        left = left,
-                        top = top,
-                        width = width,
-                        height = height,
-                        value = value,
-                        surface = colors.secondaryContainer.cssHex(),
-                        text = colors.onSurface.cssHex(),
-                        primary = colors.primary.cssHex(),
-                        multiline = !singleLine,
-                    )
-                },
+            surface = colors.secondaryContainer.cssHex(),
+            text = colors.onSurface.cssHex(),
+            primary = colors.primary.cssHex(),
+            multiline = !singleLine,
+            numeric = numeric,
         )
     }
 }

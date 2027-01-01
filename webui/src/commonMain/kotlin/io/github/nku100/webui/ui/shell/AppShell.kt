@@ -1,11 +1,12 @@
 package io.github.nku100.webui.ui.shell
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -19,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,21 +48,19 @@ import io.github.nku100.webui.ui.screen.settings.SettingsActions
 import io.github.nku100.webui.ui.screen.settings.SettingsPage
 import io.github.nku100.webui.ui.screen.settings.SettingsUiState
 import io.github.nku100.webui.ui.util.RecompositionTracker
-import io.github.nku100.webui.ui.util.defaultBlurEffect
 import io.github.nku100.webui.ui.util.rememberContentReady
-import io.github.nku100.webui.ui.util.rememberDefaultBlurBackdrop
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -89,9 +88,8 @@ fun AppShell(
         }
     }
 
-    val enableFloatingBottomBar = config.enableFloatingBottomBar
-    val enableFloatingBottomBarBlur = enableFloatingBottomBar && config.enableFloatingBottomBarBlur &&
-        isRuntimeShaderSupported()
+    val iosStyle = config.enableFloatingBottomBar
+    val useBarBackdrop = isRuntimeShaderSupported() && (iosStyle || config.enableBlur)
     val navigator = LocalNavigator.current
 
     val appsScrollBehavior = MiuixScrollBehavior()
@@ -123,9 +121,7 @@ fun AppShell(
         )
     }
 
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    val blurBackdrop = rememberDefaultBlurBackdrop(config.enableBlur)
-    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
     val items = BottomTab.entries.map { tab ->
         NavigationItem(label = stringResource(tab.labelRes), icon = tab.icon)
@@ -137,17 +133,22 @@ fun AppShell(
                 .fillMaxWidth()
                 .alpha(if (hideBottomBar) 0f else 1f)
         ) {
-            if (enableFloatingBottomBar) {
+            val barModifier = Modifier
+                .align(Alignment.BottomCenter)
+                .pointerInput(Unit) { detectTapGestures { } }
+            if (iosStyle) {
+                val inset = navigationBarBottomPadding()
                 FloatingBottomBar(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .clickable(interactionSource = null, indication = null, onClick = {})
-                        .padding(bottom = 12.dp + navigationBarBottomPadding()),
+                    modifier = barModifier.padding(
+                        start = 28.dp,
+                        end = 28.dp,
+                        bottom = if (inset == 0.dp) 28.dp else 8.dp + inset,
+                    ),
                     selectedIndex = selectedPage,
                     onSelected = mainPagerState::animateToPage,
                     backdrop = backdrop,
                     tabsCount = items.size,
-                    isBlurEnabled = enableFloatingBottomBarBlur,
+                    isBlurEnabled = useBarBackdrop,
                 ) { activateTab ->
                     items.forEachIndexed { index, item ->
                         val badge = navigationBadge(
@@ -179,27 +180,22 @@ fun AppShell(
                     }
                 }
             } else {
-                val navBarPadding = if (!isAndroidPlatform) navigationBarBottomPadding() else 0.dp
-                NavigationBar(
-                    modifier = (blurBackdrop?.let { Modifier.defaultBlurEffect(it) } ?: Modifier)
-                        .padding(bottom = navBarPadding),
-                    color = if (config.enableBlur) Color.Transparent else MiuixTheme.colorScheme.surface,
-                    content = {
-                        items.forEachIndexed { index, item ->
-                            val badge = navigationBadge(
-                                count = badgeCount(index),
-                                floating = false,
-                            )
-                            NavigationBarItem(
-                                modifier = Modifier.weight(1f),
-                                icon = item.icon,
-                                label = item.label,
-                                selected = selectedPage == index,
-                                onClick = { mainPagerState.animateToPage(index) },
-                                badge = badge,
-                            )
+                // WebView only exposes its safe area through the host's CSS insets.
+                val webInset = if (isAndroidPlatform) 0.dp else maxOf(24.dp, navigationBarBottomPadding())
+                GlassNavigationBar(
+                    items = items.mapIndexed { index, item ->
+                        val badge = navigationBadge(count = badgeCount(index), floating = false)
+                        remember(item, badge) {
+                            GlassNavigationItem(icon = item.icon, label = item.label, badge = badge)
                         }
                     },
+                    selectedIndex = selectedPage,
+                    onSelect = mainPagerState::animateToPage,
+                    backdrop = backdrop.takeIf { useBarBackdrop },
+                    defaultWindowInsetsPadding = isAndroidPlatform,
+                    modifier = barModifier
+                        .padding(start = 24.dp, end = 24.dp, bottom = webInset)
+                        .widthIn(max = 400.dp),
                 )
             }
         }
@@ -236,8 +232,7 @@ fun AppShell(
             HorizontalPager(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(blurBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
-                    .then(if (enableFloatingBottomBarBlur) Modifier.layerBackdrop(backdrop) else Modifier),
+                    .then(if (useBarBackdrop) Modifier.layerBackdrop(backdrop) else Modifier),
                 state = pagerState,
                 beyondViewportPageCount = beyondViewportPages,
                 userScrollEnabled = true,

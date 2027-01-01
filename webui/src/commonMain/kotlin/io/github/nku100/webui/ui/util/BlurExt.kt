@@ -4,16 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -46,15 +42,3 @@ internal fun Modifier.glassListScroll(backdrop: LayerBackdrop?, scrollBehavior: 
         .scrollEndHaptic()
         .overScrollVertical()
         .nestedScroll(scrollBehavior.nestedScrollConnection)
-
-@Composable
-fun Modifier.defaultBlurEffect(backdrop: LayerBackdrop): Modifier = textureBlur(
-    backdrop = backdrop,
-    shape = RectangleShape,
-    blurRadius = 25f,
-    colors = BlurColors(
-        blendColors = listOf(
-            BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(alpha = 0.87f)),
-        ),
-    ),
-)

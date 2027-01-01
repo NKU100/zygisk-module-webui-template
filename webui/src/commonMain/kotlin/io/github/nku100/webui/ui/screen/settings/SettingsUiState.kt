@@ -20,8 +20,7 @@ data class ThemeSettingsUiState(
     val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
     val enableMonet: Boolean = false,
     val enableBlur: Boolean = true,
-    val enableFloatingBottomBar: Boolean = true,
-    val enableFloatingBottomBarBlur: Boolean = true,
+    val enableFloatingBottomBar: Boolean = false,
     val enableNavigationBadge: Boolean = true,
     val pageScale: Float = 1f,
 ) {
@@ -32,7 +31,6 @@ data class ThemeSettingsUiState(
             enableMonet = config.enableMonet,
             enableBlur = config.enableBlur,
             enableFloatingBottomBar = config.enableFloatingBottomBar,
-            enableFloatingBottomBarBlur = config.enableFloatingBottomBarBlur,
             enableNavigationBadge = config.enableNavigationBadge,
             pageScale = normalizePageScale(config.pageScale),
         )
@@ -52,7 +50,6 @@ data class ThemeSettingsActions(
     val onEnableMonetChange: (Boolean) -> Unit,
     val onEnableBlurChange: (Boolean) -> Unit,
     val onEnableFloatingBottomBarChange: (Boolean) -> Unit,
-    val onEnableFloatingBottomBarBlurChange: (Boolean) -> Unit,
     val onNavigationBadgeChange: (Boolean) -> Unit,
     val onPageScaleChange: (Float) -> Unit,
 )
