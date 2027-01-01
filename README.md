@@ -6,12 +6,13 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 
 - **Zygisk C++ module** built with CMake and the Android NDK's static libc++
 - **Two deployment targets from one UI codebase**
-  - **KernelSU WebView**: Kotlin/Wasm assets packaged in `webroot/`
+  - **KernelSU or APatch WebView**: Kotlin/Wasm assets packaged in `webroot/`
   - **Android APK**: standalone settings app for Magisk installations without WebUI support
-- **KernelSU v3.3.2+ raw WebUI APIs**
-  - Uses `ksu.exec`, `ksu.toast`, `ksu.enableEdgeToEdge`, `ksu.pm()` v1, `ksu.io()` v1, and `ksu://icon/<packageName>` directly
+- **Raw WebUI APIs**
+  - Uses `ksu.exec`, `ksu.toast`, `ksu.pm()` v1, `ksu.io()` v1, and `ksu://icon/<packageName>` directly
+  - Gets safe-area insets from KernelSU's `enableEdgeToEdge(true)` or APatch's `internal/insets.css`
   - No npm wrapper, legacy package API fallback, or shell-based file fallback
-  - Capability gate shows an upgrade screen instead of entering the UI on unsupported hosts
+  - Checks host capabilities at startup and explains missing support
 - **Miuix UI framework** aligned with [KernelSU manager](https://github.com/tiann/KernelSU)
   - Floating bottom bar, blur backdrops, liquid-glass components, and AGSL/SkSL shader highlights
   - Search anchor, animated search panel, and top-bar transitions ported from KernelSU
@@ -40,7 +41,8 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 ## Support Boundaries
 
 - The module ZIP and configuration APK require **Android 12 (API 31) or newer**.
-- KernelSU WebView requires **KernelSU v3.3.2 or newer**, including `ksu.pm()` v1 and `ksu.io()` v1.
+- Use **KernelSU v3.3.2 or newer** or **APatch** with `ksu.pm()` v1 and `ksu.io()` v1.
+- APatch 11307 can open the WebUI, but the keyboard may cover input dialogs. Use a manager build with [APatch #1726](https://github.com/bmax121/APatch/pull/1726) (verified with build 11308).
 - The embedded UI requires a WebView with [WasmGC and WebAssembly exception handling](https://kotlinlang.org/docs/wasm-faq.html#which-browsers-support-kotlin-wasm). Update Android System WebView if the page opens blank on an older device.
 - The Android APK does not use `window.ksu`; it uses native PackageManager APIs and a root shell.
 - Browser preview, mock data, the development-server workflow, standalone host wrappers, and legacy KernelSU WebUI APIs are not supported.
@@ -67,7 +69,7 @@ A Zygisk module template with a **Compose Multiplatform** WebUI, based on [zygis
 │       │           ├── theme/       # Theme, system colors, page scale
 │       │           └── util/        # Blur, insets, deferred content, diagnostics
 │       ├── androidMain/             # Android APK platform and input actuals
-│       ├── wasmJsMain/              # KernelSU bridge, insets, history adapter, DOM input bridge
+│       ├── wasmJsMain/              # WebUI bridge, insets, history adapter, DOM input bridge
 │       └── commonTest/              # Host JVM tests for controllers, repositories and platform logic
 ├── webui-app/                       # Minimal Android APK hosting :webui
 ├── module.gradle.kts                # Module metadata (ID, name, author, application ID)
@@ -117,7 +119,7 @@ Edit `module/src/main/cpp/zygisk_module.cpp` with your Zygisk logic.
 
 ### Root access and application inventory
 
-KernelSU WebView obtains package names from `ksu.pm().listPackages("all")` and metadata from `ksu.pm().getPackagesInfo(...)`. Error records keep the package with its package name as label, and duplicate per-user records prefer the primary user before lower user and UID values.
+The WebView obtains package names from `ksu.pm().listPackages("all")` and metadata from `ksu.pm().getPackagesInfo(...)`. Error records keep the package with its package name as label, and duplicate per-user records prefer the primary user before lower user and UID values.
 
 The Android APK queries packages through its root shell and loads labels and icons through the native PackageManager. A failed or empty inventory is reported as a retryable failure instead of a successful empty list.
 
@@ -159,11 +161,13 @@ The native module builds `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, and `riscv
 
 - **Host logic**: run `./gradlew :webui:testAndroidHostTest`
 - **Android APK**: install `webui-app-debug.apk` on a rooted Android AVD or physical device
-- **KernelSU WebUI**: package the module ZIP and run it in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD
+- **WebUI**: run the packaged module ZIP in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD. Use APatch for targeted compatibility checks only.
 
-Browser preview is not a supported verification path. Embedded WebUI must be checked with the packaged assets in the intended KernelSU WebView host, including asset loading, JavaScript errors, IME behavior, back navigation, and visual output.
+Browser preview is not a supported verification path. Check asset loading, JavaScript errors, IME behavior, back navigation, and visual output in the manager's WebView.
 
 ### 7. Install
+
+In APatch, install the ZIP from `module/release/` in the manager and reboot.
 
 ```bash
 # Install the module ZIP with KernelSU

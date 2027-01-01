@@ -47,7 +47,7 @@ private external fun retainKsuBridgeJs(): JsAny?
     return !!ksu &&
         typeof ksu.exec === 'function' &&
         typeof ksu.toast === 'function' &&
-        typeof ksu.enableEdgeToEdge === 'function' &&
+        (typeof ksu.enableEdgeToEdge === 'function' || typeof ksu.enableInsets === 'function') &&
         typeof ksu.io === 'function' &&
         typeof ksu.pm === 'function';
 }
@@ -92,6 +92,7 @@ private external fun ksuEnableEdgeToEdgeJs(bridge: JsAny, enable: Boolean)
             hasExec: false,
             hasToast: false,
             hasEnableEdgeToEdge: false,
+            hasEnableInsets: false,
             pmVersion: 0,
             ioVersion: 0
         });
@@ -112,6 +113,7 @@ private external fun ksuEnableEdgeToEdgeJs(bridge: JsAny, enable: Boolean)
         hasExec: typeof ksu.exec === 'function',
         hasToast: typeof ksu.toast === 'function',
         hasEnableEdgeToEdge: typeof ksu.enableEdgeToEdge === 'function',
+        hasEnableInsets: typeof ksu.enableInsets === 'function',
         pmVersion: pmVersion,
         ioVersion: ioVersion
     });
@@ -304,7 +306,11 @@ actual fun preparePlatformHost(): HostSupport {
     val support = evaluateHostSupport(snapshot)
     if (support == HostSupport.Supported) {
         try {
-            ksuEnableEdgeToEdgeJs(bridge, true)
+            if (snapshot.hasEnableEdgeToEdge) {
+                ksuEnableEdgeToEdgeJs(bridge, true)
+            } else {
+                loadAPatchInsets()
+            }
         } catch (_: Throwable) {
             return HostSupport.Unsupported
         }

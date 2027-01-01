@@ -112,6 +112,6 @@
     <string name="navigation_badge_summary">在应用页显示已启用的目标应用数量</string>
 
     <!-- Host support -->
-    <string name="unsupported_host_title">需要升级 KernelSU</string>
-    <string name="unsupported_host_message">当前 WebUI 需要 KernelSU v3.3.2 或更高版本，并提供新版应用与文件接口。</string>
+    <string name="unsupported_host_title">当前管理器不兼容</string>
+    <string name="unsupported_host_message">请使用 KernelSU v3.3.2 或更高版本，或使用支持新版应用、文件和安全区接口的 APatch。</string>
 </resources>

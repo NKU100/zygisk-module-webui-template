@@ -6,10 +6,10 @@ Repository guidance for coding agents working in this project.
 
 Zygisk module template with a Compose Multiplatform WebUI and two deployment targets:
 
-- **KernelSU**: KernelSU v3.3.2+ WebView renders packaged `webroot/` assets from the module ZIP.
+- **Manager WebView**: KernelSU v3.3.2+ or APatch renders packaged `webroot/` assets from the module ZIP.
 - **Magisk**: standalone Android APK (`webui-app`) provides the same UI through native Android and root-shell code.
 
-The KernelSU WebView path uses only raw `window.ksu` APIs: `exec`, `toast`, `enableEdgeToEdge`, `pm()` v1, `io()` v1, and `ksu://icon/`. It has no legacy API fallback, mock mode, browser preview, development-server workflow, or standalone host target.
+The WebView path uses raw `window.ksu` APIs: `exec`, `toast`, `pm()` v1, `io()` v1, and `ksu://icon/`. Prefer `enableEdgeToEdge(true)`. On hosts exposing only `enableInsets`, request APatch's `internal/insets.css` to enable edge-to-edge and read safe-area values. There is no legacy API fallback, mock mode, browser preview, development-server workflow, or standalone host target.
 
 ## Documentation Lifecycle
 
@@ -49,7 +49,7 @@ Before editing, read this guide plus the relevant README, Gradle files, and scri
 Choose verification by the changed path:
 
 - **Android APK / Magisk path**: use a rooted Android AVD (or physical device) and verify the built APK.
-- **KernelSU WebView path**: verify packaged `webroot/` assets in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD.
+- **WebView path**: verify packaged `webroot/` assets in KernelSU manager v3.3.2+ on a physical device or KernelSU AVD. Reserve APatch for targeted compatibility checks only.
 - **Browser preview**: not a supported target or verification path.
 
 Run the narrowest relevant build and tests first, then install the resulting artifact on the appropriate target when feasible. A successful compile or host test does not prove WebView integration.
@@ -71,7 +71,7 @@ Filter device logs to the relevant process and time window. When environment det
 
 | Project | Role |
 |---------|------|
-| `:module` | Zygisk native C++ module plus Magisk and KernelSU packaging. CMake builds `lib<moduleLibName>.so`; shell scripts handle install and verification. |
+| `:module` | Zygisk native C++ module and module ZIP packaging. CMake builds `lib<moduleLibName>.so`; shell scripts handle install and verification. |
 | `:webui` | Kotlin Multiplatform UI library targeting `wasmJs` and `androidLibrary`. |
 | `:webui-app` | Minimal Android activity hosting `:webui` with native Android context and toast support. |
 
@@ -79,10 +79,10 @@ Filter device logs to the relevant process and time window. When environment det
 
 `commonMain` declares contracts in `platform/`; `androidMain` and `wasmJsMain` provide actual implementations:
 
-| expect | Android APK | wasmJs / KernelSU WebView |
+| expect | Android APK | wasmJs / Manager WebView |
 |--------|-------------|---------------------------|
 | `PlatformBridge` | Root shell, native PackageManager, file I/O through root shell | Raw `window.ksu.exec`, `toast`, `pm()` v1, `io()` v1 with 64 KiB Base64 chunks |
-| `preparePlatformHost` | Always supported | Validates `exec`, `toast`, `enableEdgeToEdge`, `pm().version()`, `io().version()` before enabling edge-to-edge and creating the viewport |
+| `preparePlatformHost` | Always supported | Requires `exec`, `toast`, `pm()` v1, `io()` v1 and either `enableEdgeToEdge` or `enableInsets` before creating the viewport |
 | `PlatformInsets` | Compose `WindowInsets` | Observes `--safe-area-inset-top/bottom` through root style mutations and resize events |
 | `PlatformBackDispatcher` | Single root `NavigationBackHandler` | `location.hash` history guards sized to pending back depth, with one hashchange dispatcher |
 | `AppIconImage` | `AppIconLoader` plus LRU hardware-bitmap cache | `ksu://icon/<packageName>` with Skia decode and letter fallback |
@@ -125,7 +125,7 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 
 ### wasmJs Conventions
 
-- Use only KernelSU v3.3.2+ APIs. Do not reintroduce top-level legacy package APIs, shell-based file fallbacks, browser mocks, or standalone host support.
+- Keep the KernelSU v3.3.2+ package and file API requirements on all hosts. Do not reintroduce top-level legacy package APIs, shell-based file fallbacks, browser mocks, or standalone host support.
 - Keep raw JS interop thin: JSON normalization, Base64 chunking, and error handling belong in testable common contracts.
 - `Date.now()` at high frequency causes wasmJs hangs; use `kotlin.time.TimeSource.Monotonic` plus `@JsFun` for timestamps.
 - `fastFirstOrNull`, `fastRoundToInt`, and `fastCoerceIn` are unavailable in wasmJs; use stdlib equivalents.

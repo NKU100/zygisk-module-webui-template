@@ -14,12 +14,14 @@ if [ "$BOOTMODE" ] && [ "$KSU" ]; then
     ui_print "! Please uninstall Magisk before installing Zygisk Next"
     abort    "*********************************************************"
   fi
+elif [ "$BOOTMODE" ] && [ "$APATCH" = true ]; then
+  ui_print "- Installing from APatch app"
 elif [ "$BOOTMODE" ] && [ "$MAGISK_VER_CODE" ]; then
   ui_print "- Installing from Magisk app"
 else
   ui_print "*********************************************************"
   ui_print "! Install from recovery is not supported"
-  ui_print "! Please install from KernelSU or Magisk app"
+  ui_print "! Please install from the KernelSU, APatch or Magisk app"
   abort    "*********************************************************"
 fi
 
