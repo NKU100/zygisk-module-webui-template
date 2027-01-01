@@ -22,10 +22,11 @@ class ModuleRepository(
 
     suspend fun read(): ModuleMetadata = parseModuleProp(files.read(modulePropPath))
 
-    suspend fun setUpdateChannel(channel: UpdateChannel) {
+    suspend fun setUpdateChannel(channel: UpdateChannel): ModuleMetadata {
         val content = files.read(modulePropPath)
-        val updated = rewriteUpdateChannel(content, channel) ?: return
+        val updated = rewriteUpdateChannel(content, channel) ?: return parseModuleProp(content)
         files.write(modulePropPath, updated)
+        return parseModuleProp(updated)
     }
 }
 
@@ -41,7 +42,7 @@ internal fun parseModuleProp(content: String): ModuleMetadata {
         version = values["version"].orEmpty(),
         author = values["author"].orEmpty(),
         updateJson = updateJson,
-        updateChannel = resolveUpdateChannel(updateJson),
+        updateChannel = parseUpdateFeed(updateJson)?.channel,
     )
 }
 
@@ -49,18 +50,15 @@ internal fun rewriteUpdateChannel(
     content: String,
     channel: UpdateChannel,
 ): String? {
-    if (content.isBlank()) return null
-    val (from, to) = when (channel) {
-        UpdateChannel.STABLE -> BETA_PATH to STABLE_PATH
-        UpdateChannel.BETA -> STABLE_PATH to BETA_PATH
-    }
     var changed = false
     val updated = content.split('\n').joinToString("\n") { originalLine ->
         val suffix = if (originalLine.endsWith('\r')) "\r" else ""
         val line = originalLine.removeSuffix("\r")
-        if (line.startsWith("updateJson=") && from in line) {
+        if (!line.startsWith("updateJson=")) return@joinToString originalLine
+        val feed = parseUpdateFeed(line.substringAfter('=').trim())
+        if (feed != null && feed.channel != channel) {
             changed = true
-            line.replace(from, to) + suffix
+            "updateJson=${feed.url(channel)}$suffix"
         } else {
             originalLine
         }
@@ -68,12 +66,20 @@ internal fun rewriteUpdateChannel(
     return updated.takeIf { changed }
 }
 
-private fun resolveUpdateChannel(updateJson: String): UpdateChannel? = when {
-    updateJson.isBlank() -> null
-    STABLE_PATH in updateJson -> UpdateChannel.STABLE
-    BETA_PATH in updateJson -> UpdateChannel.BETA
-    else -> null
+private data class UpdateFeed(val owner: String, val repo: String, val channel: UpdateChannel) {
+    fun url(target: UpdateChannel): String = when (target) {
+        UpdateChannel.STABLE -> "https://github.com/$owner/$repo/releases/latest/download/update.json"
+        UpdateChannel.BETA -> "https://$owner.github.io/$repo/ci.json"
+    }
 }
 
-private const val STABLE_PATH = "/releases/latest/download/"
-private const val BETA_PATH = "/releases/download/ci/"
+private val releaseFeed = Regex("""https://github\.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9_.-]+)/releases/(latest/download|download/ci)/update\.json""")
+private val pagesFeed = Regex("""https://([a-zA-Z0-9-]+)\.github\.io/([a-zA-Z0-9_.-]+)/ci\.json""")
+
+private fun parseUpdateFeed(url: String): UpdateFeed? {
+    pagesFeed.matchEntire(url)?.destructured?.let { (owner, repo) -> return UpdateFeed(owner, repo, UpdateChannel.BETA) }
+    val (owner, repo, path) = releaseFeed.matchEntire(url)?.destructured ?: return null
+    // An older installed module can still be managed by a newer APK.
+    val channel = if (path == "latest/download") UpdateChannel.STABLE else UpdateChannel.BETA
+    return UpdateFeed(owner, repo, channel)
+}
