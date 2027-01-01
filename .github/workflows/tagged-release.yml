@@ -11,6 +11,8 @@ concurrency:
 jobs:
   tagged-release:
     name: Tagged Release
+    permissions:
+      contents: write
     uses: ./.github/workflows/build.yml
     with:
       release-type: tagged

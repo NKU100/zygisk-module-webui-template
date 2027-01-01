@@ -12,11 +12,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       RELEASE_TYPE: ${{ inputs.release-type }}
-      SOURCE_TAG: ${{ inputs.release-type == 'pre-release' && 'ci' || github.ref_name }}
+      SOURCE_TAG: ${{ inputs.release-type == 'pre-release' && github.sha || github.ref_name }}
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: file_macro,time_macros,include_file_mtime,include_file_ctime
@@ -27,6 +25,16 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+
+      - name: Check the Pages publishing source
+        if: inputs.release-type == 'pre-release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" != workflow ]]; then
+            echo "::error::Set Settings → Pages → Source to GitHub Actions before publishing CI builds."
+            exit 1
+          fi
 
       - name: Select release notes
         id: notes
@@ -79,16 +87,13 @@ jobs:
           name: zygisk-module
           path: module/build/outputs/module/release
 
-      - name: Remove ci tag locally
-        run: git tag -d ci || true
-
       - name: Build changelog (pre-release)
         if: inputs.release-type == 'pre-release' && steps.notes.outputs.generate == 'true'
         uses: orhun/git-cliff-action@v4
         env:
           OUTPUT: module/release/changelog.md
         with:
-          args: --unreleased --tag "CI Build"
+          args: --tag-pattern "^v" --unreleased --tag "CI Build"
 
       - name: Build changelog (tagged)
         if: inputs.release-type == 'tagged' && steps.notes.outputs.generate == 'true'
@@ -96,7 +101,7 @@ jobs:
         env:
           OUTPUT: module/release/changelog.md
         with:
-          args: --latest
+          args: --tag-pattern "^v" --latest
 
       - name: Add source code links
         run: |
@@ -104,33 +109,33 @@ jobs:
             echo "::error::Release notes are empty."
             exit 1
           fi
+          archive="$SOURCE_TAG"
+          if [[ "$RELEASE_TYPE" == tagged ]]; then
+            archive="refs/tags/$SOURCE_TAG"
+          fi
           {
             printf '\n\n## Source code\n'
             printf -- '- Source tree: https://github.com/%s/tree/%s\n' "$GITHUB_REPOSITORY" "$SOURCE_TAG"
-            printf -- '- Source archive: https://github.com/%s/archive/refs/tags/%s.tar.gz\n' "$GITHUB_REPOSITORY" "$SOURCE_TAG"
+            printf -- '- Source archive: https://github.com/%s/archive/%s.tar.gz\n' "$GITHUB_REPOSITORY" "$archive"
           } >> module/release/changelog.md
 
-      - name: Update ci tag (pre-release only)
-        if: inputs.release-type == 'pre-release'
-        run: |
-          git tag -f ci
-          git push origin ci -f
-
-      - name: Delete old pre-release (pre-release only)
-        if: inputs.release-type == 'pre-release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete ci -y 2>/dev/null || true
-
-      - name: Publish release
+      - name: Publish tagged release
+        if: inputs.release-type == 'tagged'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          args=(--title "$SOURCE_TAG")
-          if [[ "$RELEASE_TYPE" == pre-release ]]; then
-            args=(--title "CI Build" --prerelease)
-          fi
-          # With assets, gh creates a draft, uploads the files, then publishes it.
-          gh release create "$SOURCE_TAG" --verify-tag "${args[@]}" \
+          gh release create "$SOURCE_TAG" --verify-tag --title "$SOURCE_TAG" \
             --notes-file module/release/changelog.md \
             module/release/*.zip module/release/update.json module/release/changelog.md
+
+      - name: Publish and verify versioned CI release
+        if: inputs.release-type == 'pre-release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_release.py publish
+
+      - name: Upload verified update feed
+        if: inputs.release-type == 'pre-release'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/pages

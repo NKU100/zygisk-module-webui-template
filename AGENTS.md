@@ -151,6 +151,8 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 
 `module/build.gradle.kts` uses Ant `ReplaceTokens` for `@TOKEN@` placeholders in shell scripts and Gradle `expand` for `${...}` placeholders in `module.prop`. Packaging adds per-file `.sha256` sidecars inside the module ZIP. `:module:ciRelease` writes `module/release/update.json` for a GitHub origin with version, version code, ZIP URL, and changelog URL.
 
+Stable builds use the latest GitHub release. Beta builds check the project's Pages `ci.json` and download from `ci-<versionCode>`. Keep the legacy `ci` release for users migrating from the old feed. Only the explicit one-time migration command may update it. Run `python3 -B scripts/test_ci_release.py`, `scripts/test-release-notes.sh` and `actionlint` when changing the release flow.
+
 ### External Libraries
 
 | Library | Purpose |
