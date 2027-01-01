@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.Dp
 /**
  * Top padding for system status bar.
  * - Android: WindowInsets.statusBars top padding
- * - wasmJs: reads --safe-area-inset-top CSS variable injected by KernelSU
+ * - wasmJs: reads the host's --safe-area-inset-top CSS variable
  */
 @Composable
 expect fun statusBarTopPadding(): Dp
@@ -14,7 +14,7 @@ expect fun statusBarTopPadding(): Dp
 /**
  * Bottom padding for system navigation bars.
  * - Android: WindowInsets.navigationBars bottom padding
- * - wasmJs: reads --safe-area-inset-bottom CSS variable injected by KernelSU
+ * - wasmJs: reads the host's --safe-area-inset-bottom CSS variable
  */
 @Composable
 expect fun navigationBarBottomPadding(): Dp

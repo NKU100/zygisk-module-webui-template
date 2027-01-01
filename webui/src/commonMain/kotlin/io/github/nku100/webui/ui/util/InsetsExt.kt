@@ -14,9 +14,8 @@ import io.github.nku100.webui.platform.statusBarTopPadding
  *
  * On Android, the miuix TopAppBar handles status bar insets via WindowInsets.systemBars,
  * so this returns 0.dp.
- * On wasmJs (KernelSU WebView), WindowInsets.systemBars returns 0 because Compose for Web
- * has no native insets support. This returns the actual status bar height read from
- * the --safe-area-inset-top CSS variable injected by KernelSU after enableEdgeToEdge(true).
+ * On wasmJs, WindowInsets.systemBars returns 0, so read the host's
+ * --safe-area-inset-top CSS variable instead.
  */
 @Composable
 fun wasmStatusBarPadding(): Dp =
@@ -31,7 +30,7 @@ val topBarDefaultWindowInsetsPadding: Boolean get() = isAndroidPlatform
 /**
  * Applies wasmJs status bar top padding to glass top bar content.
  *
- * Android receives system bar insets through WindowInsets, while wasmJs reads KernelSU's
+ * Android receives system bar insets through WindowInsets, while wasmJs reads the host's
  * safe-area CSS variable and passes it through this modifier.
  */
 @Composable
@@ -40,7 +39,7 @@ fun Modifier.topBarInsetsPadding(): Modifier {
     return this.padding(top = statusBarPadding)
 }
 
-// Miuix handles navigation bars on Android. WebView only exposes the inset through KernelSU.
+// Miuix handles navigation bars on Android. WebView receives the inset from the host.
 @Composable
 internal fun Modifier.dialogInsetsPadding(): Modifier =
     if (isAndroidPlatform) this else padding(bottom = navigationBarBottomPadding())

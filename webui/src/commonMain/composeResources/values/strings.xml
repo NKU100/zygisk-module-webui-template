@@ -112,6 +112,6 @@
     <string name="navigation_badge_summary">Show selected target app count on the Apps tab</string>
 
     <!-- Host support -->
-    <string name="unsupported_host_title">KernelSU update required</string>
-    <string name="unsupported_host_message">This WebUI requires KernelSU v3.3.2 or newer with the new package and file APIs.</string>
+    <string name="unsupported_host_title">Incompatible manager</string>
+    <string name="unsupported_host_message">Use KernelSU v3.3.2 or later, or an APatch version with the required package, file and inset APIs.</string>
 </resources>

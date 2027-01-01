@@ -15,6 +15,7 @@ data class HostCapabilitySnapshot(
     val hasExec: Boolean,
     val hasToast: Boolean,
     val hasEnableEdgeToEdge: Boolean,
+    val hasEnableInsets: Boolean,
     val pmVersion: Int,
     val ioVersion: Int,
 )
@@ -22,7 +23,7 @@ data class HostCapabilitySnapshot(
 fun evaluateHostSupport(snapshot: HostCapabilitySnapshot): HostSupport =
     if (snapshot.hasExec &&
         snapshot.hasToast &&
-        snapshot.hasEnableEdgeToEdge &&
+        (snapshot.hasEnableEdgeToEdge || snapshot.hasEnableInsets) &&
         snapshot.pmVersion >= 1 &&
         snapshot.ioVersion >= 1
     ) {
@@ -64,6 +65,7 @@ fun parseHostCapabilitySnapshot(rawJson: String): HostCapabilitySnapshot {
         hasExec = booleanField("hasExec"),
         hasToast = booleanField("hasToast"),
         hasEnableEdgeToEdge = booleanField("hasEnableEdgeToEdge"),
+        hasEnableInsets = booleanField("hasEnableInsets"),
         pmVersion = intField("pmVersion"),
         ioVersion = intField("ioVersion"),
     )

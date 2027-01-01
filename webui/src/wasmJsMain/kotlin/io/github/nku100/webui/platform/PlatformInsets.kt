@@ -62,6 +62,19 @@ private fun refreshSafeArea() {
 
 private val safeAreaCallback: () -> Unit = { refreshSafeArea() }
 
+// APatch enables edge-to-edge when serving this stylesheet. Calling enableInsets(true)
+// alone removes native padding without supplying the safe-area variables.
+@JsFun("""(onLoaded) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'internal/insets.css';
+    link.onload = () => onLoaded();
+    document.head.appendChild(link);
+}""")
+private external fun loadAPatchInsetsJs(onLoaded: () -> Unit)
+
+internal fun loadAPatchInsets() = loadAPatchInsetsJs(safeAreaCallback)
+
 @Composable
 private fun rememberSafeAreaRegistration() {
     DisposableEffect(Unit) {
