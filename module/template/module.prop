@@ -4,4 +4,5 @@ version=${versionName}
 versionCode=${versionCode}
 author=${moduleAuthor}
 description=${moduleDesc}
+webuiIcon=webroot/icon.png
 updateJson=${updateJson}
