@@ -147,16 +147,19 @@ git -C "$TEMPLATE_REPOSITORY" archive "$TEMPLATE_SEED" | tar -x -C "$PRESERVE_RE
 init_repo "$PRESERVE_REPOSITORY"
 commit_all "$PRESERVE_REPOSITORY" "module: import template snapshot"
 printf 'module readme\n' > "$PRESERVE_REPOSITORY/README.md"
-commit_all "$PRESERVE_REPOSITORY" "module: customize readme"
+printf 'module\0icon' > "$PRESERVE_REPOSITORY/icon.png"
+commit_all "$PRESERVE_REPOSITORY" "module: customize readme and icon"
 
 printf 'template readme update\n' > "$TEMPLATE_REPOSITORY/README.md"
+printf 'template\0icon' > "$TEMPLATE_REPOSITORY/icon.png"
 printf 'template after readme\n' > "$TEMPLATE_REPOSITORY/template-after-readme.txt"
-commit_all "$TEMPLATE_REPOSITORY" "template: update readme and add file"
+commit_all "$TEMPLATE_REPOSITORY" "template: update readme and add icon and file"
 TEMPLATE_HEAD=$(git -C "$TEMPLATE_REPOSITORY" rev-parse HEAD)
 
-run_sync "$PRESERVE_REPOSITORY" "README.md"
+run_sync "$PRESERVE_REPOSITORY" $'README.md\nicon.png'
 assert_equal "$TEMPLATE_HEAD" "$(git -C "$PRESERVE_REPOSITORY" merge-base HEAD template/master)" "preserved-path merge base"
 assert_file_content "$PRESERVE_REPOSITORY/README.md" "module readme" "preserved readme content"
+printf 'module\0icon' | cmp - "$PRESERVE_REPOSITORY/icon.png" || fail "preserved binary icon changed"
 assert_file "$PRESERVE_REPOSITORY/template-after-readme.txt"
 assert_equal "" "$(git -C "$PRESERVE_REPOSITORY" diff --name-only --diff-filter=U)" "preserved readme unresolved"
 assert_equal "" "$(git -C "$PRESERVE_REPOSITORY" replace -l)" "replace refs after preserved merge"
