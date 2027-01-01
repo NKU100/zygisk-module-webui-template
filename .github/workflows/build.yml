@@ -15,6 +15,8 @@ jobs:
     permissions:
       contents: write
     env:
+      RELEASE_TYPE: ${{ inputs.release-type }}
+      SOURCE_TAG: ${{ inputs.release-type == 'pre-release' && 'ci' || github.ref_name }}
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: file_macro,time_macros,include_file_mtime,include_file_ctime
@@ -25,6 +27,18 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+
+      - name: Select release notes
+        id: notes
+        env:
+          RELEASE_AUTO_CHANGELOG: ${{ vars.RELEASE_AUTO_CHANGELOG }}
+          CI_AUTO_CHANGELOG: ${{ vars.CI_AUTO_CHANGELOG }}
+        run: |
+          mkdir -p module/release
+          ./scripts/release-notes.sh "$RELEASE_TYPE" > module/release/changelog.md
+          if [[ ! -s module/release/changelog.md ]]; then
+            echo "generate=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -43,11 +57,14 @@ jobs:
           key: ${{ github.job }}
           max-size: 200M
 
-      - name: Remove version tags locally (pre-release only)
-        if: inputs.release-type == 'pre-release'
+      - name: Keep only the requested version tag on HEAD locally
         run: |
-          # Remove any v* tags on HEAD so Gradle resolves tag as "ci"
-          git tag --points-at HEAD | grep '^v' | xargs -r git tag -d || true
+          # Gradle derives the ZIP name and update URLs from the first v* tag on HEAD.
+          git tag --points-at HEAD --list 'v*' | while IFS= read -r tag; do
+            if [[ "$tag" != "$SOURCE_TAG" ]]; then
+              git tag -d "$tag"
+            fi
+          done
 
       - name: Build with Gradle
         env:
@@ -66,7 +83,7 @@ jobs:
         run: git tag -d ci || true
 
       - name: Build changelog (pre-release)
-        if: inputs.release-type == 'pre-release'
+        if: inputs.release-type == 'pre-release' && steps.notes.outputs.generate == 'true'
         uses: orhun/git-cliff-action@v4
         env:
           OUTPUT: module/release/changelog.md
@@ -74,7 +91,7 @@ jobs:
           args: --unreleased --tag "CI Build"
 
       - name: Build changelog (tagged)
-        if: inputs.release-type == 'tagged'
+        if: inputs.release-type == 'tagged' && steps.notes.outputs.generate == 'true'
         uses: orhun/git-cliff-action@v4
         env:
           OUTPUT: module/release/changelog.md
@@ -82,14 +99,15 @@ jobs:
           args: --latest
 
       - name: Add source code links
-        env:
-          REPOSITORY: ${{ github.repository }}
-          SOURCE_TAG: ${{ inputs.release-type == 'pre-release' && 'ci' || github.ref_name }}
         run: |
+          if ! grep -q '[^[:space:]]' module/release/changelog.md; then
+            echo "::error::Release notes are empty."
+            exit 1
+          fi
           {
             printf '\n\n## Source code\n'
-            printf -- '- Source tree: https://github.com/%s/tree/%s\n' "$REPOSITORY" "$SOURCE_TAG"
-            printf -- '- Source archive: https://github.com/%s/archive/refs/tags/%s.tar.gz\n' "$REPOSITORY" "$SOURCE_TAG"
+            printf -- '- Source tree: https://github.com/%s/tree/%s\n' "$GITHUB_REPOSITORY" "$SOURCE_TAG"
+            printf -- '- Source archive: https://github.com/%s/archive/refs/tags/%s.tar.gz\n' "$GITHUB_REPOSITORY" "$SOURCE_TAG"
           } >> module/release/changelog.md
 
       - name: Update ci tag (pre-release only)
@@ -104,22 +122,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete ci -y 2>/dev/null || true
 
-      - name: Release (pre-release)
-        if: inputs.release-type == 'pre-release'
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: module/release/changelog.md
-          prerelease: true
-          name: CI Build
-          tag_name: ci
-          files: module/release/**
-
-      - name: Release (tagged)
-        if: inputs.release-type == 'tagged'
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: module/release/changelog.md
-          prerelease: false
-          name: ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          files: module/release/**
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--title "$SOURCE_TAG")
+          if [[ "$RELEASE_TYPE" == pre-release ]]; then
+            args=(--title "CI Build" --prerelease)
+          fi
+          # With assets, gh creates a draft, uploads the files, then publishes it.
+          gh release create "$SOURCE_TAG" --verify-tag "${args[@]}" \
+            --notes-file module/release/changelog.md \
+            module/release/*.zip module/release/update.json module/release/changelog.md

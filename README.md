@@ -189,6 +189,26 @@ In APatch, install the ZIP from `module/release/` in the manager and reboot.
 ./gradlew :webui:install
 ```
 
+### 8. Publish
+
+Push a `v*` tag to publish a stable release. To supply your own Markdown, read it from a file outside the repository when creating an annotated tag.
+
+```bash
+git tag -a v1.2 --cleanup=verbatim -F /path/to/release-notes.md
+git push origin refs/tags/v1.2
+```
+
+The workflow uses the annotation as written, omitting an optional first line matching the tag name and any Git signature. Lightweight tags, empty annotations and annotations containing only the tag name fall back to `git-cliff`. Pushes to `master` build the rolling `ci` pre-release independently.
+
+Both GitHub Actions repository variables default to `true`.
+
+| Variable | Behavior when set to `false` |
+|----------|------------------------------|
+| `RELEASE_AUTO_CHANGELOG` | Stop before building a stable release if the tag has no notes. |
+| `CI_AUTO_CHANGELOG` | Use a link to the exact commit for the CI pre-release. |
+
+The workflow appends source links and uses the same `changelog.md` for the GitHub release body and the module manager. It uploads the module ZIP, `update.json` and `changelog.md` to a draft before publishing.
+
 ## Tech Stack
 
 | Component      | Technology                                                       |
