@@ -51,28 +51,22 @@ class ModuleRepositoryTest {
     }
 
     @Test
-    fun recognizesBetaChannelAndHidesUnknownOrMissingUpdateJson() = runBlocking {
-        val beta = FakeFileStore(
-            mutableMapOf(
-                ModuleInfo.MODULE_PROP_PATH to stableProp.replace(
-                    "/releases/latest/download/",
-                    "/releases/download/ci/",
-                ),
-            ),
-        )
-        assertEquals(UpdateChannel.BETA, ModuleRepository(beta).read().updateChannel)
-
-        val custom = FakeFileStore(
-            mutableMapOf(
-                ModuleInfo.MODULE_PROP_PATH to "name=Sample\nupdateJson=https://example.com/update.json\n",
-            ),
-        )
-        val customMetadata = ModuleRepository(custom).read()
-        assertNull(customMetadata.updateChannel)
-        assertFalse(customMetadata.updateChannelVisible)
-
-        val missing = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to "name=Sample\n"))
-        assertFalse(ModuleRepository(missing).read().updateChannelVisible)
+    fun bothBetaFeedsCanSwitchToStableButOnlyPagesIsWritten() = runBlocking {
+        val stable = "https://github.com/Example-Org/Driver_Kit.2/releases/latest/download/update.json"
+        val legacy = "https://github.com/Example-Org/Driver_Kit.2/releases/download/ci/update.json"
+        val pages = "https://Example-Org.github.io/Driver_Kit.2/ci.json"
+        fun prop(url: String) = "description=$legacy\r\nupdateJson=$url\r\nname=Sample\r\n"
+        for (url in listOf(legacy, pages)) {
+            val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to prop(url)))
+            val repository = ModuleRepository(files)
+            assertEquals(UpdateChannel.BETA, repository.read().updateChannel)
+            repository.setUpdateChannel(UpdateChannel.STABLE)
+            assertEquals(prop(stable), files.files[ModuleInfo.MODULE_PROP_PATH])
+            repository.setUpdateChannel(UpdateChannel.BETA)
+            assertEquals(prop(pages), files.files[ModuleInfo.MODULE_PROP_PATH])
+            repository.setUpdateChannel(UpdateChannel.BETA)
+            assertEquals(2, files.writeCount)
+        }
     }
 
     @Test
@@ -82,13 +76,13 @@ class ModuleRepositoryTest {
 
         repository.setUpdateChannel(UpdateChannel.BETA)
         val betaContent = files.files.getValue(ModuleInfo.MODULE_PROP_PATH)
-        assertTrue(betaContent.contains("/releases/download/ci/update.json"))
+        assertEquals("https://example.github.io/sample/ci.json", repository.read().updateJson)
         assertTrue(betaContent.contains("name=Sample Module"))
         assertEquals(UpdateChannel.BETA, repository.read().updateChannel)
 
         repository.setUpdateChannel(UpdateChannel.STABLE)
         val stableContent = files.files.getValue(ModuleInfo.MODULE_PROP_PATH)
-        assertTrue(stableContent.contains("/releases/latest/download/update.json"))
+        assertEquals(stableProp, stableContent)
         assertEquals(UpdateChannel.STABLE, repository.read().updateChannel)
         assertEquals(2, files.writeCount)
     }
@@ -98,9 +92,18 @@ class ModuleRepositoryTest {
         for (content in listOf(
             "name=Sample\nversion=v1\n",
             "name=Sample\nupdateJson=https://example.com/custom.json\n",
+            "updateJson=https://mirror.example.org/org/app/releases/latest/download/update.json\n",
+            "updateJson=https://github.com/org/app/releases/latest/download/other.json\n",
+            "updateJson=https://org.github.io/app/ci.json?private=1\n",
+            "updateJson=https://org.github.io.example.org/app/ci.json\n",
+            "updateJson=https://org.github.io/app/nested/ci.json\n",
         )) {
             val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to content))
-            ModuleRepository(files).setUpdateChannel(UpdateChannel.BETA)
+            val repository = ModuleRepository(files)
+            assertNull(repository.read().updateChannel)
+            assertFalse(repository.read().updateChannelVisible)
+            repository.setUpdateChannel(UpdateChannel.BETA)
+            repository.setUpdateChannel(UpdateChannel.STABLE)
             assertEquals(content, files.files.getValue(ModuleInfo.MODULE_PROP_PATH))
             assertEquals(0, files.writeCount)
         }

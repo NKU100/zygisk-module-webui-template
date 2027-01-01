@@ -28,6 +28,7 @@ val gitHubPattern = Regex("""https://github\.com/([^/]+)/([^/]+)$""")
 val gitHubMatch = gitHubPattern.find(moduleRepoUrl)
 // "owner/repo", or empty when origin is missing or not hosted on GitHub.
 val gitHubRepository = gitHubMatch?.let { "${it.groupValues[1]}/${it.groupValues[2]}" }.orEmpty()
+val ciFeed = gitHubMatch?.let { "https://${it.groupValues[1]}.github.io/${it.groupValues[2]}/ci.json" }.orEmpty()
 
 // Resolve extra properties eagerly into plain vals (not delegated properties).
 // `by rootProject.extra` delegates capture rootProject, which cannot be
@@ -119,16 +120,15 @@ androidComponents.onVariants { variant ->
             exclude("module.prop", "customize.sh", "post-fs-data.sh", "service.sh")
             filter<FixCrLfFilter>("eol" to FixCrLfFilter.CrLf.newInstance("lf"))
         }
-        // Stable (tagged release): point to latest so older versions discover newer releases.
-        // Beta (CI build): point to the ci pre-release tag.
-        // Without a GitHub repository the updateJson line is dropped from module.prop.
+        // The installed feed stays fixed even when CI publishes a new tag on every build.
         val updateJson = tag.map { t ->
             when {
                 gitHubRepository.isEmpty() -> ""
                 t.startsWith("v") -> "https://github.com/$gitHubRepository/releases/latest/download/update.json"
-                else -> "https://github.com/$gitHubRepository/releases/download/ci/update.json"
+                else -> ciFeed
             }
         }
+        inputs.property("updateJson", updateJson)
         from(layout.projectDirectory.file("template")) {
             include("module.prop")
             expand(
@@ -217,7 +217,8 @@ androidComponents.onVariants { variant ->
             val version = props["versionName"] as String
             val code = props["versionCode"] as Int
             val repository = props["gitHubRepository"] as String
-            val t = props["tag"] as String
+            val tagName = props["tag"] as String
+            val releaseTag = if (tagName == "ci") "ci-$code" else tagName
             if (repository.isEmpty()) {
                 releaseDir.delete()
                 logger.lifecycle("Skipping update.json: origin is not a GitHub repository, so update checks are disabled.")
@@ -226,8 +227,8 @@ androidComponents.onVariants { variant ->
             val jsonContent = mapOf(
                 "version" to version,
                 "versionCode" to code,
-                "zipUrl" to "https://github.com/$repository/releases/download/$t/$name",
-                "changelog" to "https://github.com/$repository/releases/download/$t/changelog.md"
+                "zipUrl" to "https://github.com/$repository/releases/download/$releaseTag/$name",
+                "changelog" to "https://github.com/$repository/releases/download/$releaseTag/changelog.md"
             )
             releaseDir.writeText(JsonBuilder(jsonContent).toPrettyString())
         }

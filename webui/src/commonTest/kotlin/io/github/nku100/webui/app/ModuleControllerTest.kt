@@ -220,6 +220,17 @@ class ModuleControllerTest {
     }
 
     @Test
+    fun switchingChannelPublishesThePersistedUpdateUrl() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val controller = createController(files, ConfigRepository(files), RootEnvironment(true), scope = this)
+        controller.load()
+        controller.state.first { it.hasLoaded }
+        controller.setUpdateChannel(UpdateChannel.BETA)
+        val current = controller.state.first { it.moduleMetadata.updateChannel == UpdateChannel.BETA }
+        assertEquals(ModuleRepository(files).read(), current.moduleMetadata)
+    }
+
+    @Test
     fun reloadDoesNotPublishTheOldChannelWhenRootFinishesLast() = runBlocking {
         val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
         val gate = CompletableDeferred<Unit>()

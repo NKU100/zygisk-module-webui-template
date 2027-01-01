@@ -198,7 +198,7 @@ git tag -a v1.2 --cleanup=verbatim -F /path/to/release-notes.md
 git push origin refs/tags/v1.2
 ```
 
-The workflow uses the annotation as written, omitting an optional first line matching the tag name and any Git signature. Lightweight tags, empty annotations and annotations containing only the tag name fall back to `git-cliff`. Pushes to `master` build the rolling `ci` pre-release independently.
+The workflow uses the annotation as written, omitting an optional first line matching the tag name and any Git signature. Lightweight tags, empty annotations and annotations containing only the tag name fall back to `git-cliff`. Stable installations continue to check `releases/latest/download/update.json`.
 
 Both GitHub Actions repository variables default to `true`.
 
@@ -208,6 +208,25 @@ Both GitHub Actions repository variables default to `true`.
 | `CI_AUTO_CHANGELOG` | Use a link to the exact commit for the CI pre-release. |
 
 The workflow appends source links and uses the same `changelog.md` for the GitHub release body and the module manager. It uploads the module ZIP, `update.json` and `changelog.md` to a draft before publishing.
+
+#### Beta updates
+
+Under **Settings → Pages**, select **GitHub Actions** as the publishing source. The workflow deploys a site containing only `ci.json`, so reserve this repository's Pages site for the feed. Enable **Immutable releases** in the repository settings to lock new releases and their tags.
+
+Each push to `master` publishes a pre-release named `ci-<versionCode>`. The ZIP and changelog stay on that release. After verifying the assets, Actions deploys the feed at `https://<owner>.github.io/<repository>/ci.json`. A rerun reuses the published assets for the same commit. Keep the history of `master` intact because the version code is its commit count.
+
+After the public feed matches the new release, cleanup keeps the current build, builds from the last 24 hours and the newest earlier build. Only numbered CI pre-releases created by this workflow are eligible for cleanup.
+
+#### Migrate an existing `ci` channel once
+
+Skip this step for new repositories. If installed modules still check `releases/download/ci/update.json`, wait for the first successful Pages deployment. With the GitHub CLI authenticated, preview the migration using the repository name and the numeric version code currently on Pages. Review the output before adding `--apply`.
+
+```bash
+python3 scripts/ci_release.py migrate OWNER/REPO 123
+python3 scripts/ci_release.py migrate OWNER/REPO 123 --apply
+```
+
+The migration updates the existing mutable `ci` pre-release one last time. Its ZIP and changelog stay available under `ci` even after the numbered release expires. Keep this tag and release permanently. Users install the migration build through the usual update prompt. Their next check uses Pages, so users who skipped several builds may need a second update.
 
 ## Tech Stack
 

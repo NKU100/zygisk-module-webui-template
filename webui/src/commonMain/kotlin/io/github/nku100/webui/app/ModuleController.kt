@@ -117,6 +117,11 @@ class ModuleController(
         } else {
             ModuleMetadata()
         }
+        publishMetadata(metadata)
+        result.error
+    }
+
+    private fun publishMetadata(metadata: ModuleMetadata) {
         _state.update {
             it.copy(
                 moduleMetadata = metadata,
@@ -124,7 +129,6 @@ class ModuleController(
                 updateChannelVisible = metadata.updateChannelVisible,
             )
         }
-        result.error
     }
 
     private suspend fun loadConfig(root: suspend () -> RootEnvironment?): String? = configMutex.withLock {
@@ -193,12 +197,7 @@ class ModuleController(
                 if (!_state.value.updateChannelVisible || previous == channel) return@withLock
                 _state.update { it.copy(updateChannel = channel) }
                 try {
-                    moduleRepository.setUpdateChannel(channel)
-                    _state.update { current ->
-                        current.copy(
-                            moduleMetadata = current.moduleMetadata.copy(updateChannel = channel),
-                        )
-                    }
+                    publishMetadata(moduleRepository.setUpdateChannel(channel))
                 } catch (error: CancellationException) {
                     _state.update { it.copy(updateChannel = previous) }
                     throw error
