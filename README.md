@@ -173,6 +173,12 @@ Browser preview is not a supported verification path. Check asset loading, JavaS
 
 ### 7. Install
 
+Use the full module ZIP for WebUI updates. On KernelSU installers that support [hot installation](https://kernelsu.org/guide/module.html#hot-install), the installer compares the staged files with the active module. If only `webroot/`, the version or the update URL changed, close and reopen the WebUI after installation. No device reboot is needed when KernelSU confirms a hot install.
+
+First installs, disabled modules, pending changes and differences in native libraries, startup scripts or SELinux rules require a reboot. If the comparison fails, follow the manager's normal reboot prompt.
+
+To test the installer on your development machine, run `scripts/test-hot-install.sh module/release/*-release.zip` with a build that includes arm64.
+
 In APatch, install the ZIP from `module/release/` in the manager and reboot.
 
 ```bash
