@@ -110,6 +110,7 @@ Edit `module/src/main/cpp/zygisk_module.cpp` with your Zygisk logic.
 
 ### 4. Customize WebUI
 
+- **Manager card**: set the static fallback in `moduleDesc` and translate the card introduction in `module_description` under `values/` and `values-zh/`. Customize the status in `data/ModuleDescription.kt`.
 - **Configuration fields**: edit `data/ModuleConfig.kt`, then update controller actions in `app/ModuleController.kt`
 - **Platform APIs**: add `expect` declarations in `platform/`, then provide `androidMain` and `wasmJsMain` actuals
 - **State and business rules**: extend `ModuleController`, `AppsController`, or `LogsController`; keep platform access behind repositories in `data/`
@@ -126,6 +127,14 @@ The Android APK queries packages through its root shell and loads labels and ico
 Home checks for UID 0 and identifies the active `su` provider from its version response (Magisk, KernelSU or APatch). Unrecognized providers stay unknown. “Enabled” means the module's configuration is enabled. It does not confirm Zygisk injection.
 
 Tap the status card to check root access and reload the configuration and module information. Returning to the foreground runs the same check. If authorization or configuration loading fails, Settings disables the module switch until a check succeeds. The Apps badge counts installed target packages even when the module is disabled.
+
+### Manager module description
+
+On KernelSU and APatch, opening the WebUI, returning to it or saving changes refreshes the module card. The card shows the module switch and, when enabled, the number of distinct target packages in the saved configuration. This count includes targets that are no longer installed. The navigation badge counts installed targets only.
+
+The manager stores one translated line. After changing the manager language, reopen the WebUI to switch between Chinese and English. Other languages use English. Return to the module list or pull down to refresh it.
+
+At boot, `service.sh` restores the last valid description only if the configuration still matches. The first boot and an unmatched configuration use the static `module.prop` description. Read errors are temporary. Managers without override support keep the static description.
 
 ### Theme
 
@@ -177,7 +186,7 @@ Use the full module ZIP for WebUI updates. On KernelSU installers that support [
 
 First installs, disabled modules, pending changes and differences in native libraries, startup scripts or SELinux rules require a reboot. If the comparison fails, follow the manager's normal reboot prompt.
 
-To test the installer on your development machine, run `scripts/test-hot-install.sh module/release/*-release.zip` with a build that includes arm64.
+To test the installer and description helper on your development machine, run `scripts/test-hot-install.sh module/release/*-release.zip` and `scripts/test-module-description.sh module/release/*-release.zip` with a build that includes arm64.
 
 In APatch, install the ZIP from `module/release/` in the manager and reboot.
 

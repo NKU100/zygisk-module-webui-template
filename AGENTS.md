@@ -101,6 +101,7 @@ Add platform-specific behavior by declaring the `expect` contract in `commonMain
 - APK and WebUI publish a staged file under the same `config.json.lock` after comparing the original bytes.
 - `ModuleRepository` reads runtime metadata from `module.prop` and rewrites stable/beta `updateJson` URLs.
 - `ModuleController` checks root, configuration and installed metadata together on launch, foreground return and status-card taps. Merge overlapping refreshes and coordinate reads with the corresponding writers. Home and Settings share `ModuleState.status`. A failed read never authorizes writing defaults.
+- `ModuleController` updates the manager description from confirmed configuration after load and save. Localize it with Compose Resources. `description.sh` uses a temporary `override.description` and caches the last valid line with its config digest in `webui.description` for boot. Keep dynamic text out of `module.prop` so it cannot invalidate WebUI hot installs.
 - `LogRepository` lists and reads `/data/adb/<moduleId>/logs/YYYY-MM-DD[-N].log` pages, returning at most the last 1000 lines per page; parsing and filtering remain pure common code. Legacy `module.log` files are ignored.
 - `PackageActions` validates package names and builds quoted launch, force-stop, and restart commands.
 - Controllers apply optimistic config/channel updates, roll back on write failure, and report failures through toast.

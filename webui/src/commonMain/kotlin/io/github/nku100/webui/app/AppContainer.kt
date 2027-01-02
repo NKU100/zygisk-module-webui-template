@@ -9,6 +9,7 @@ import io.github.nku100.webui.data.PlatformCommandRunner
 import io.github.nku100.webui.data.PlatformFileStore
 import io.github.nku100.webui.data.PlatformLogFileStore
 import io.github.nku100.webui.data.PlatformPackageInventory
+import io.github.nku100.webui.data.updateModuleDescription
 import io.github.nku100.webui.generated.resources.Res
 import io.github.nku100.webui.generated.resources.config_conflict
 import io.github.nku100.webui.platform.PlatformBridge
@@ -30,6 +31,7 @@ class AppContainer(
                 rootEnvironment = { RootAccess.environment(PlatformCommandRunner::exec) },
                 toast = PlatformBridge::toast,
                 scope = scope,
+                updateDescription = ::updateModuleDescription,
                 notifyConflict = { PlatformBridge.toast(getString(Res.string.config_conflict)) },
             )
             return AppContainer(
