@@ -68,6 +68,33 @@ private external fun copyArrayBufferToWasmMemory(
 @JsFun("(callback, delayMs) => { setTimeout(callback, delayMs); }")
 private external fun scheduleHostRetry(callback: () -> Unit, delayMs: Int)
 
+// Android WebView can send touchcancel without pointercancel when a gesture is interrupted.
+// Compose listens for the latter on its canvas inside the viewport's shadow root.
+@JsFun("""root => {
+    const active = new Map();
+    const options = { capture: true, passive: true };
+    root.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch') return;
+        const target = event.composedPath()[0];
+        if (target instanceof HTMLCanvasElement) active.set(event.pointerId, target);
+    }, options);
+
+    const finish = event => active.delete(event.pointerId);
+    root.addEventListener('pointerup', finish, options);
+    root.addEventListener('pointercancel', finish, options);
+    root.addEventListener('touchcancel', event => {
+        if (event.targetTouches.length) return;
+        const target = event.composedPath()[0];
+        for (const [pointerId, canvas] of active) {
+            if (canvas !== target) continue;
+            canvas.dispatchEvent(new PointerEvent('pointercancel', {
+                pointerId, pointerType: 'touch', bubbles: true, composed: true
+            }));
+        }
+    }, options);
+}""")
+private external fun installCanvasTouchCancelFallback(root: HTMLElement)
+
 private const val MAX_HOST_PREPARE_ATTEMPTS = 12
 private const val HOST_PREPARE_RETRY_DELAY_MS = 50
 
@@ -141,6 +168,7 @@ private fun PreloadStrings(reader: ResourceReader, onReady: () -> Unit) {
 
 fun main() {
     val body = document.body ?: return
+    installCanvasTouchCancelFallback(body)
     prepareHostAndStart(body, attempt = 1)
 }
 
