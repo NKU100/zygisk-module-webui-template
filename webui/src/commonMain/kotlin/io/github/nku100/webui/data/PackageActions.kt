@@ -64,7 +64,7 @@ internal fun restartPackageCommand(packageName: String): String {
     return "${forceStopPackageCommand(valid)} && ${launchPackageCommand(valid)}"
 }
 
-private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
+internal fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
 private val PACKAGE_NAME_PATTERN =
     Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")

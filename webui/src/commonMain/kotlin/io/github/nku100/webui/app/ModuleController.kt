@@ -10,6 +10,7 @@ import io.github.nku100.webui.data.PackageSettings
 import io.github.nku100.webui.data.mergeEdits
 import io.github.nku100.webui.data.withTargetPackageEnabled
 import io.github.nku100.webui.platform.RootEnvironment
+import io.github.nku100.webui.platform.RootImplementation
 import io.github.nku100.webui.ui.screen.settings.UpdateChannel
 import io.github.nku100.webui.ui.theme.ThemeMode
 import io.github.nku100.webui.ui.theme.normalizePageScale
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Immutable
 data class ModuleState(
@@ -58,6 +60,7 @@ class ModuleController(
     private val rootEnvironment: suspend () -> RootEnvironment,
     private val toast: (String) -> Unit,
     private val scope: CoroutineScope,
+    private val updateDescription: suspend (ModuleConfig?) -> Unit = {},
     private val notifyConflict: suspend () -> Unit = { toast("Configuration changed elsewhere. Review your changes and try again.") },
 ) {
     private val _state = MutableStateFlow(ModuleState())
@@ -97,11 +100,28 @@ class ModuleController(
                         loadError = errors.takeIf { it.isNotEmpty() }?.joinToString("\n"),
                     )
                 }
+                syncDescription()
             } catch (cancelled: CancellationException) {
                 _state.update { it.copy(isLoading = false, isRefreshing = false) }
                 throw cancelled
             } finally {
                 loadMutex.unlock()
+            }
+        }
+    }
+
+    private fun syncDescription() {
+        // A slow root probe or another queued edit may have overtaken the original read.
+        // Take the confirmed state under the same lock as writes, never the optimistic preview.
+        launchNow {
+            configMutex.withLock {
+                val state = _state.value
+                val root = state.rootEnvironment ?: return@withLock
+                if (!root.available || root.implementation == RootImplementation.MAGISK) return@withLock
+                // A manager without overrides must not prevent edits or turn a save into a failure.
+                withTimeoutOrNull(2_000) {
+                    loadPart { updateDescription(state.config.takeIf { state.configReady }) }
+                }
             }
         }
     }
@@ -223,7 +243,7 @@ class ModuleController(
             toast("Cannot save changes until the configuration is loaded.")
             return false
         }
-        return configMutex.withLock {
+        val committed = configMutex.withLock {
             val state = _state.value
             if (!state.configReady) return@withLock false
             var confirmed = state.config
@@ -253,6 +273,8 @@ class ModuleController(
                 false
             }
         }
+        if (committed) syncDescription()
+        return committed
     }
 
     private fun publishConfig(config: ModuleConfig) {

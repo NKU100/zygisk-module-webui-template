@@ -54,6 +54,78 @@ class ModuleControllerTest {
     """.trimIndent()
 
     @Test
+    fun descriptionUsesConfirmedTargetsAndRefreshesEvenWithoutEdits() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(
+            ModuleInfo.MODULE_PROP_PATH to moduleProp,
+            ModuleInfo.CONFIG_PATH to """{"targetPackages":["a","a"]}""",
+        ))
+        val descriptions = mutableListOf<ModuleConfig?>()
+        val controller = ModuleController(
+            ConfigRepository(files), ModuleRepository(files),
+            { RootEnvironment(true, RootImplementation.KERNEL_SU) }, {}, this,
+            updateDescription = { descriptions += it },
+        )
+        controller.load()
+        val original = ModuleConfig(targetPackages = listOf("a"))
+        assertEquals(listOf<ModuleConfig?>(original), descriptions)
+        files.failWrites = true
+        controller.toggleTargetPackage("b", true)
+        assertEquals(listOf<ModuleConfig?>(original), descriptions, "Failed saves must not publish the preview")
+        files.failWrites = false
+        controller.toggleTargetPackage("b", true)
+        controller.setEnabled(false)
+        val selected = original.copy(targetPackages = listOf("a", "b"))
+        val disabled = selected.copy(enabled = false)
+        controller.refreshRoot()
+        assertEquals(listOf<ModuleConfig?>(original, selected, disabled, disabled), descriptions)
+    }
+
+    @Test
+    fun descriptionDistinguishesUnreadableConfigurationFromMissingRootAndDefaults() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(
+            ModuleInfo.MODULE_PROP_PATH to moduleProp,
+            ModuleInfo.CONFIG_PATH to "{",
+        ))
+        var environment = RootEnvironment()
+        val descriptions = mutableListOf<ModuleConfig?>()
+        val controller = ModuleController(
+            ConfigRepository(files), ModuleRepository(files), { environment }, {}, this,
+            updateDescription = { descriptions += it },
+        )
+        controller.load()
+        assertTrue(descriptions.isEmpty())
+        environment = RootEnvironment(true, RootImplementation.APATCH)
+        controller.refreshRoot()
+        assertEquals(listOf<ModuleConfig?>(null), descriptions)
+        files.files.remove(ModuleInfo.CONFIG_PATH)
+        controller.refreshRoot()
+        assertEquals(listOf(null, ModuleConfig()), descriptions)
+        environment = RootEnvironment(true, RootImplementation.MAGISK)
+        controller.refreshRoot()
+        controller.setEnabled(false)
+        assertEquals(2, descriptions.size)
+    }
+
+    @Test
+    fun descriptionFailureDoesNotRollBackACommittedSave() = runBlocking {
+        val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))
+        val repository = ConfigRepository(files)
+        val toasts = mutableListOf<String>()
+        var attempts = 0
+        val controller = ModuleController(
+            repository, ModuleRepository(files), { RootEnvironment(true, RootImplementation.KERNEL_SU) },
+            toasts::add, this, updateDescription = { attempts++; error("unavailable") },
+        )
+        controller.load()
+        controller.setEnabled(false)
+        assertEquals(2, attempts)
+        assertNull(controller.state.value.loadError)
+        assertFalse(controller.state.value.config.enabled)
+        assertFalse(repository.load().enabled)
+        assertTrue(toasts.isEmpty())
+    }
+
+    @Test
     fun slowRootProbeDoesNotBlockOrOverwriteEditsAfterConfigLoads() = runBlocking {
         for (granted in listOf(true, false)) {
             val files = FakeFileStore(mutableMapOf(ModuleInfo.MODULE_PROP_PATH to moduleProp))

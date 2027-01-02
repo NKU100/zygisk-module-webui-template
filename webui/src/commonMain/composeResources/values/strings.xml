@@ -4,6 +4,11 @@
     <string name="tab_apps">Apps</string>
     <string name="tab_settings">Settings</string>
 
+    <!-- Manager module card -->
+    <string name="module_description">A sample module for Zygisk.</string>
+    <string name="module_description_enabled">Enabled, Targets: %1$d</string>
+    <string name="module_description_error">Config error</string>
+
     <!-- HomePage -->
     <string name="status_enabled">Enabled</string>
     <string name="status_disabled">Disabled</string>
