@@ -97,7 +97,10 @@ fi
 mkdir "$MODPATH/webroot"
 
 ui_print "- Extracting webroot"
-unzip -o "$ZIPFILE" "webroot/*" -x "*.sha256" -d "$MODPATH"
+unzip -o "$ZIPFILE" "webroot/*" -x "*.sha256" -d "$MODPATH" || abort "! Failed to extract WebUI"
 
 ui_print "- Setting permissions"
-set_perm_recursive "$MODPATH" 0 0 0755 0644
+unset MODULE_HOT_INSTALL_REQUEST
+if set_perm_recursive "$MODPATH" 0 0 0755 0644 && prepare_hot_install; then
+  export MODULE_HOT_INSTALL_REQUEST=true
+fi
